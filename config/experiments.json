@@ -1,0 +1,32 @@
+{
+  "EXP-01": {
+    "id": "EXP-01",
+    "name": "福彩3D官方试机号相关性检验",
+    "lottery": "fc3d",
+    "freeze_date": "2026-12-09",
+    "hypothesis": "福彩3D当期试机号（含与正选号重复数字个数）对当期正选号不具备超越随机均匀先验的预测增量",
+    "primary_metrics": ["digit_overlap_rate", "uniform_expected_rate", "two_sided_binomial_p"],
+    "min_sample_issues": 200,
+    "promotion_rule": "仅当样本外双侧检验 p < 0.01 且连续两个滚动窗口方向一致时才考虑纳入特征；否则仅作展示，严禁加权。"
+  },
+  "EXP-02": {
+    "id": "EXP-02",
+    "name": "1/8大小半包间隔倍率追杀压力测试",
+    "lottery": "both_isolated",
+    "freeze_date": "2026-12-09",
+    "hypothesis": "当某组1/8大小半包遗漏达到理论间隔（8期）的3倍以上再开始追号，仍无法改变长期负期望，且伴随高连黑与资金回撤风险",
+    "primary_metrics": ["net_roi", "max_consecutive_miss", "max_drawdown_rmb"],
+    "min_sample_issues": 200,
+    "promotion_rule": "若净 ROI <= 0 或触发连黑熔断，则明确标记为高危追杀模式，禁止进入推荐方案。"
+  },
+  "EXP-03": {
+    "id": "EXP-03",
+    "name": "连续3期同形态后“换向”策略对照实验",
+    "lottery": "both_isolated",
+    "freeze_date": "2026-12-09",
+    "hypothesis": "百位连续3期开出大号/小号或单号/双号后主动反买（换向），其命中率与同等注数纯随机机选无显著差异",
+    "primary_metrics": ["reversal_hit_rate", "uniform_baseline_rate", "two_sided_binomial_p"],
+    "min_sample_issues": 200,
+    "promotion_rule": "仅当显著跑赢随机基准（p < 0.01）且扣减成本后正收益才保留；否则证伪留档。"
+  }
+}

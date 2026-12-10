@@ -1,0 +1,5082 @@
+{
+  "project": "Digit3 Engine",
+  "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
+  "generated_at_beijing": "2026-12-10 15:37:08 CST",
+  "lotteries": {
+    "pl3": {
+      "config": {
+        "code": "pl3",
+        "name": "体彩排列3",
+        "issuer": "中国体育彩票",
+        "has_trial_code": false,
+        "return_rate_pct": 53.0,
+        "expected_return_per_2rmb": 1.04,
+        "max_multiplier": 99,
+        "max_multi_issue": 1,
+        "official_play_count": 3,
+        "ticket_price_rmb": 2,
+        "prizes_rmb": {
+          "zhixuan": 1040,
+          "zu3": 346,
+          "zu6": 173
+        },
+        "supported_plays": [
+          "zhixuan",
+          "zu3",
+          "zu6",
+          "hezhi",
+          "budingwei_dantuo"
+        ],
+        "data_file": "data/pl3/draws.csv"
+      },
+      "coverage": {
+        "plays": [
+          {
+            "id": "zhixuan",
+            "name": "直选（定位精选）",
+            "status": "已纳入",
+            "detail": "主走廊和值 + 跨度3-7 + 排顺子/全同路，输出具体直选号"
+          },
+          {
+            "id": "hezhi",
+            "name": "和值（主走廊包点）",
+            "status": "已纳入",
+            "detail": "输出核心和值点、直选/组选总注数与预算内精选包点号"
+          },
+          {
+            "id": "dantuo",
+            "name": "胆拖（不定位 / 3D定位）",
+            "status": "已纳入",
+            "detail": "排3不定位2胆全拖组六；3D同步附定位胆拖参考"
+          },
+          {
+            "id": "zu3",
+            "name": "组三（对子精选）",
+            "status": "已纳入",
+            "detail": "输出精选对子组合并提示27%低频特征与防重仓预警"
+          },
+          {
+            "id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "status": "已纳入",
+            "detail": "输出5码组六复式完整10注展开号，贴合20元单期预算"
+          }
+        ],
+        "filters": [
+          "和值范围（含主走廊 12-16 / 杀极端区 0-8, 19-27）",
+          "跨度范围（默认常规 3-7）",
+          "形态切分（组六 / 组三 / 豹子）",
+          "胆码必含（1胆 / 2胆）与杀号剔除",
+          "大小比（01234小 / 56789大）与 1/8 大小半包",
+          "单双比（13579单 / 02468双）",
+          "质合比（圈内口径：12357质 / 04689合）",
+          "边中比（89012边 / 34567中）与 012 路",
+          "排除拖拉机（顺子）与全同路"
+        ]
+      },
+      "sample_count": 250,
+      "data_source_type": "demo_snapshot",
+      "uniform_prior": {
+        "single_digit_prob": 0.1,
+        "zhixuan_combo_prob": 0.001,
+        "half_pack_prob": 0.125,
+        "half_pack_theoretical_interval": 8.0,
+        "zu6_theoretical_prob": 0.72,
+        "zu3_theoretical_prob": 0.27,
+        "leopard_theoretical_prob": 0.01
+      },
+      "recent_morphology": {
+        "window": 30,
+        "zu6_ratio": 0.6667,
+        "zu3_ratio": 0.3,
+        "leopard_ratio": 0.0333,
+        "main_corridor_ratio": 0.4,
+        "golden_span_ratio": 0.8333,
+        "latest_draw": {
+          "issue": "2026250",
+          "draw_date": "2026-12-06",
+          "code": "635",
+          "trial_code": null,
+          "morphology": {
+            "code": "635",
+            "sum": 14,
+            "sum_tail": 4,
+            "span": 3,
+            "group_type": "组六",
+            "size_pattern": "大小大",
+            "size_ratio": "2:1",
+            "parity_pattern": "双单单",
+            "parity_ratio": "2:1",
+            "prime_pattern": "合质质",
+            "prime_ratio": "2:1",
+            "edge_pattern": "中中中",
+            "edge_ratio": "0:3",
+            "road_pattern": "002",
+            "is_tractor": false,
+            "is_all_same_road": false,
+            "is_main_corridor": true,
+            "is_extreme_sum": false,
+            "is_golden_span": true
+          }
+        }
+      },
+      "position_stats_100": {
+        "百位": [
+          {
+            "digit": 0,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 16,
+            "max_missing": 31,
+            "interval_ratio": 1.6
+          },
+          {
+            "digit": 1,
+            "freq": 6,
+            "window_rate": 0.06,
+            "current_missing": 2,
+            "max_missing": 45,
+            "interval_ratio": 0.2
+          },
+          {
+            "digit": 2,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 4,
+            "max_missing": 44,
+            "interval_ratio": 0.4
+          },
+          {
+            "digit": 3,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 14,
+            "max_missing": 40,
+            "interval_ratio": 1.4
+          },
+          {
+            "digit": 4,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 6,
+            "max_missing": 35,
+            "interval_ratio": 0.6
+          },
+          {
+            "digit": 5,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 29,
+            "max_missing": 41,
+            "interval_ratio": 2.9
+          },
+          {
+            "digit": 6,
+            "freq": 13,
+            "window_rate": 0.13,
+            "current_missing": 0,
+            "max_missing": 29,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 7,
+            "freq": 14,
+            "window_rate": 0.14,
+            "current_missing": 3,
+            "max_missing": 20,
+            "interval_ratio": 0.3
+          },
+          {
+            "digit": 8,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 13,
+            "max_missing": 26,
+            "interval_ratio": 1.3
+          },
+          {
+            "digit": 9,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 5,
+            "max_missing": 34,
+            "interval_ratio": 0.5
+          }
+        ],
+        "十位": [
+          {
+            "digit": 0,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 6,
+            "max_missing": 25,
+            "interval_ratio": 0.6
+          },
+          {
+            "digit": 1,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 28,
+            "max_missing": 28,
+            "interval_ratio": 2.8
+          },
+          {
+            "digit": 2,
+            "freq": 14,
+            "window_rate": 0.14,
+            "current_missing": 9,
+            "max_missing": 58,
+            "interval_ratio": 0.9
+          },
+          {
+            "digit": 3,
+            "freq": 6,
+            "window_rate": 0.06,
+            "current_missing": 0,
+            "max_missing": 35,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 4,
+            "freq": 14,
+            "window_rate": 0.14,
+            "current_missing": 8,
+            "max_missing": 39,
+            "interval_ratio": 0.8
+          },
+          {
+            "digit": 5,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 5,
+            "max_missing": 27,
+            "interval_ratio": 0.5
+          },
+          {
+            "digit": 6,
+            "freq": 11,
+            "window_rate": 0.11,
+            "current_missing": 3,
+            "max_missing": 29,
+            "interval_ratio": 0.3
+          },
+          {
+            "digit": 7,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 2,
+            "max_missing": 25,
+            "interval_ratio": 0.2
+          },
+          {
+            "digit": 8,
+            "freq": 10,
+            "window_rate": 0.1,
+            "current_missing": 1,
+            "max_missing": 30,
+            "interval_ratio": 0.1
+          },
+          {
+            "digit": 9,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 15,
+            "max_missing": 31,
+            "interval_ratio": 1.5
+          }
+        ],
+        "个位": [
+          {
+            "digit": 0,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 28,
+            "max_missing": 35,
+            "interval_ratio": 2.8
+          },
+          {
+            "digit": 1,
+            "freq": 10,
+            "window_rate": 0.1,
+            "current_missing": 14,
+            "max_missing": 41,
+            "interval_ratio": 1.4
+          },
+          {
+            "digit": 2,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 3,
+            "max_missing": 35,
+            "interval_ratio": 0.3
+          },
+          {
+            "digit": 3,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 4,
+            "max_missing": 39,
+            "interval_ratio": 0.4
+          },
+          {
+            "digit": 4,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 2,
+            "max_missing": 32,
+            "interval_ratio": 0.2
+          },
+          {
+            "digit": 5,
+            "freq": 15,
+            "window_rate": 0.15,
+            "current_missing": 0,
+            "max_missing": 30,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 6,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 20,
+            "max_missing": 32,
+            "interval_ratio": 2.0
+          },
+          {
+            "digit": 7,
+            "freq": 11,
+            "window_rate": 0.11,
+            "current_missing": 1,
+            "max_missing": 25,
+            "interval_ratio": 0.1
+          },
+          {
+            "digit": 8,
+            "freq": 5,
+            "window_rate": 0.05,
+            "current_missing": 21,
+            "max_missing": 31,
+            "interval_ratio": 2.1
+          },
+          {
+            "digit": 9,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 5,
+            "max_missing": 29,
+            "interval_ratio": 0.5
+          }
+        ]
+      },
+      "half_pack_missing": [
+        {
+          "pattern": "小小小",
+          "current_missing": 16,
+          "max_missing": 18,
+          "theoretical_interval": 8,
+          "interval_ratio": 2.0,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小大大",
+          "current_missing": 12,
+          "max_missing": 28,
+          "theoretical_interval": 8,
+          "interval_ratio": 1.5,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大小小",
+          "current_missing": 10,
+          "max_missing": 35,
+          "theoretical_interval": 8,
+          "interval_ratio": 1.25,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小小大",
+          "current_missing": 6,
+          "max_missing": 27,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.75,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大大小",
+          "current_missing": 3,
+          "max_missing": 28,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.38,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小大小",
+          "current_missing": 2,
+          "max_missing": 41,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.25,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大大大",
+          "current_missing": 1,
+          "max_missing": 33,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.12,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大小大",
+          "current_missing": 0,
+          "max_missing": 31,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.0,
+          "high_risk_flag": false
+        }
+      ],
+      "radars": [
+        {
+          "id": "radar_balanced",
+          "title": "均衡形态参考（主走廊）",
+          "tag": "结构密集区",
+          "risk_level": "MEDIUM",
+          "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选空间。",
+          "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+        },
+        {
+          "id": "radar_low_var",
+          "title": "低方差组选参考",
+          "tag": "预算可控",
+          "risk_level": "LOW",
+          "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+          "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+        },
+        {
+          "id": "radar_risk_watch",
+          "title": "高风险 / 偏态观察池",
+          "tag": "禁止盲目追杀",
+          "risk_level": "HIGH",
+          "summary": "当前遗漏最高 1/8 半包：小小小 （已漏 16 期，间隔倍率 2.0x）",
+          "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+        }
+      ],
+      "next_forecast": {
+        "lottery": "pl3",
+        "target_issue": "2026251",
+        "history_issues_used": 250,
+        "params": {
+          "recent_window": 30,
+          "prior_shrinkage": 0.75,
+          "reversion_weight": 0.35,
+          "sum_min": 12,
+          "sum_max": 16,
+          "span_min": 3,
+          "span_max": 7,
+          "zhixuan_picks": 5,
+          "zu3_picks": 5,
+          "zu6_code_count": 5,
+          "dantuo_dan_count": 2,
+          "budget_cap_rmb": 20
+        },
+        "digit_ranking": [
+          {
+            "digit": 7,
+            "weight": 0.10932
+          },
+          {
+            "digit": 4,
+            "weight": 0.10284
+          },
+          {
+            "digit": 3,
+            "weight": 0.10117
+          },
+          {
+            "digit": 5,
+            "weight": 0.10052
+          },
+          {
+            "digit": 9,
+            "weight": 0.09987
+          },
+          {
+            "digit": 6,
+            "weight": 0.09973
+          },
+          {
+            "digit": 8,
+            "weight": 0.09881
+          },
+          {
+            "digit": 0,
+            "weight": 0.09809
+          },
+          {
+            "digit": 2,
+            "weight": 0.09742
+          },
+          {
+            "digit": 1,
+            "weight": 0.09223
+          }
+        ],
+        "position_top3": {
+          "百位": [
+            7,
+            6,
+            9
+          ],
+          "十位": [
+            4,
+            8,
+            2
+          ],
+          "个位": [
+            5,
+            3,
+            9
+          ]
+        },
+        "plays": {
+          "zhixuan": {
+            "play_id": "zhixuan",
+            "name": "直选（定位精选）",
+            "mode": "直选单式",
+            "numbers": [
+              "745",
+              "743",
+              "725",
+              "705",
+              "735"
+            ],
+            "tickets_count": 5,
+            "cost_rmb": 10,
+            "single_hit_prize_rmb": 1040,
+            "theoretical_hit_prob": 0.005,
+            "within_budget": true,
+            "rationale": "主走廊和值(12-16) + 跨度(3-7) + 排顺子/全同路，按位置收缩权重取前 5 注。"
+          },
+          "hezhi": {
+            "play_id": "hezhi",
+            "name": "和值（主走廊包点 15）",
+            "mode": "组六精选包点（同步附直选全包参考）",
+            "target_sum": 15,
+            "numbers": [
+              "357",
+              "267",
+              "078",
+              "456",
+              "348",
+              "249",
+              "069",
+              "258",
+              "159",
+              "168"
+            ],
+            "all_group_count": 14,
+            "all_zhixuan_count": 73,
+            "tickets_count": 10,
+            "cost_rmb": 20,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.06,
+            "within_budget": true,
+            "rationale": "和值 15 位于主走廊密集区（直选共 73 注 / 组选共 14 注），截取权重靠前的 10 注组六控制单期成本。"
+          },
+          "dantuo": {
+            "play_id": "dantuo",
+            "name": "胆拖（不定位2胆全拖组六）",
+            "mode": "不定位2胆全拖（组六）",
+            "dan_codes": [
+              4,
+              7
+            ],
+            "tuo_codes": [
+              0,
+              1,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9
+            ],
+            "numbers": [
+              "047",
+              "147",
+              "247",
+              "347",
+              "457",
+              "467",
+              "478",
+              "479"
+            ],
+            "tickets_count": 8,
+            "cost_rmb": 16,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.048,
+            "within_budget": true,
+            "fc3d_dingwei_ref": null,
+            "rationale": "不定位双胆 [4, 7] 拖其余 8 码展开 8 注组六，单期 16 元；开奖组六同时含双胆即中。"
+          },
+          "zu3": {
+            "play_id": "zu3",
+            "name": "组三（对子精选）",
+            "mode": "组三单式精选",
+            "numbers": [
+              "447",
+              "337",
+              "448",
+              "339",
+              "336"
+            ],
+            "tickets_count": 5,
+            "cost_rmb": 10,
+            "single_hit_prize_rmb": 346,
+            "theoretical_hit_prob": 0.015,
+            "within_budget": true,
+            "rationale": "基于综合权重前4码 [7, 4, 3, 5] 构造对子，优先保留主走廊和值区间，严控 5 注（组三理论出现率仅 27%，切忌重仓）。"
+          },
+          "zu6": {
+            "play_id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "mode": "5码组六复式",
+            "base_digits": [
+              3,
+              4,
+              5,
+              7,
+              9
+            ],
+            "numbers": [
+              "345",
+              "347",
+              "349",
+              "357",
+              "359",
+              "379",
+              "457",
+              "459",
+              "479",
+              "579"
+            ],
+            "tickets_count": 10,
+            "cost_rmb": 20,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.06,
+            "within_budget": true,
+            "rationale": "选取综合分前5码 [3, 4, 5, 7, 9] 构成 5 码组六复式（10注/20元），覆盖 6% 全组合空间，体验较均衡。"
+          }
+        }
+      },
+      "walk_forward_backtest": {
+        "lottery": "pl3",
+        "eval_days": 10,
+        "issue_range": "2026241 ~ 2026250",
+        "play_summaries": {
+          "zhixuan": {
+            "play_id": "zhixuan",
+            "name": "直选（定位精选）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.005,
+            "total_cost_rmb": 100,
+            "total_payout_rmb": 0,
+            "net_rmb": -100,
+            "roi": -1.0,
+            "random_expected_net_rmb": -48.0,
+            "random_expected_roi": -0.48,
+            "random_sim_hits": 1
+          },
+          "hezhi": {
+            "play_id": "hezhi",
+            "name": "和值（主走廊包点 15）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.06,
+            "total_cost_rmb": 200,
+            "total_payout_rmb": 0,
+            "net_rmb": -200,
+            "roi": -1.0,
+            "random_expected_net_rmb": -96.2,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 1
+          },
+          "dantuo": {
+            "play_id": "dantuo",
+            "name": "胆拖（不定位2胆全拖组六）",
+            "days": 10,
+            "hits": 2,
+            "hit_rate": 0.2,
+            "theoretical_hit_prob": 0.048,
+            "total_cost_rmb": 160,
+            "total_payout_rmb": 346,
+            "net_rmb": 186,
+            "roi": 1.1625,
+            "random_expected_net_rmb": -76.96,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 0
+          },
+          "zu3": {
+            "play_id": "zu3",
+            "name": "组三（对子精选）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.015,
+            "total_cost_rmb": 100,
+            "total_payout_rmb": 0,
+            "net_rmb": -100,
+            "roi": -1.0,
+            "random_expected_net_rmb": -48.1,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 0
+          },
+          "zu6": {
+            "play_id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.06,
+            "total_cost_rmb": 200,
+            "total_payout_rmb": 0,
+            "net_rmb": -200,
+            "roi": -1.0,
+            "random_expected_net_rmb": -96.2,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 0
+          }
+        },
+        "daily_records": [
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "actual_code": "635",
+            "actual_sum": 14,
+            "actual_span": 3,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "745",
+                  "743",
+                  "725",
+                  "705",
+                  "723"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 15）",
+                "recommended_preview": [
+                  "357",
+                  "078",
+                  "348",
+                  "267",
+                  "456"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "077",
+                  "447",
+                  "448",
+                  "477",
+                  "778"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "actual_code": "687",
+            "actual_sum": 21,
+            "actual_span": 2,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "745",
+                  "723",
+                  "763",
+                  "725"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 15）",
+                "recommended_preview": [
+                  "357",
+                  "078",
+                  "348",
+                  "267",
+                  "456"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": 153
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "077",
+                  "337",
+                  "448",
+                  "338"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "actual_code": "174",
+            "actual_sum": 12,
+            "actual_span": 6,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "745",
+                  "723",
+                  "763",
+                  "643"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 15）",
+                "recommended_preview": [
+                  "357",
+                  "348",
+                  "078",
+                  "456",
+                  "267"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": true,
+                "payout_rmb": 173,
+                "net_rmb": 157,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "339"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "actual_code": "762",
+            "actual_sum": 15,
+            "actual_span": 5,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "745",
+                  "723",
+                  "643",
+                  "725"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 13）",
+                "recommended_preview": [
+                  "247",
+                  "346",
+                  "238",
+                  "049",
+                  "148"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "077"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "actual_code": "273",
+            "actual_sum": 12,
+            "actual_span": 5,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "745",
+                  "643",
+                  "723",
+                  "843"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 13）",
+                "recommended_preview": [
+                  "247",
+                  "346",
+                  "049",
+                  "148",
+                  "238"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "339"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "actual_code": "959",
+            "actual_sum": 23,
+            "actual_span": 4,
+            "actual_group_type": "组三",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "643",
+                  "723",
+                  "745",
+                  "943"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 13）",
+                "recommended_preview": [
+                  "247",
+                  "346",
+                  "238",
+                  "049",
+                  "148"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "277"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026244",
+            "draw_date": "2026-11-30",
+            "actual_code": "407",
+            "actual_sum": 11,
+            "actual_span": 7,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "723",
+                  "643",
+                  "745",
+                  "725"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 13）",
+                "recommended_preview": [
+                  "247",
+                  "346",
+                  "238",
+                  "148",
+                  "049"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": true,
+                "payout_rmb": 173,
+                "net_rmb": 157,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "277"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026243",
+            "draw_date": "2026-11-29",
+            "actual_code": "762",
+            "actual_sum": 15,
+            "actual_span": 5,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "643",
+                  "743",
+                  "723",
+                  "745",
+                  "624"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 13）",
+                "recommended_preview": [
+                  "247",
+                  "346",
+                  "238",
+                  "148",
+                  "049"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "047",
+                  "147",
+                  "247",
+                  "347",
+                  "457"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "337",
+                  "338",
+                  "277"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026242",
+            "draw_date": "2026-11-28",
+            "actual_code": "749",
+            "actual_sum": 20,
+            "actual_span": 5,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "643",
+                  "743",
+                  "745",
+                  "723",
+                  "625"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": 1030
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 14）",
+                "recommended_preview": [
+                  "347",
+                  "248",
+                  "257",
+                  "356",
+                  "239"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "045",
+                  "145",
+                  "245",
+                  "345",
+                  "456"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "255",
+                  "337",
+                  "338"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026241",
+            "draw_date": "2026-11-27",
+            "actual_code": "625",
+            "actual_sum": 13,
+            "actual_span": 4,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "743",
+                  "643",
+                  "745",
+                  "943",
+                  "843"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 14）",
+                "recommended_preview": [
+                  "347",
+                  "248",
+                  "257",
+                  "149",
+                  "356"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（不定位2胆全拖组六）",
+                "recommended_preview": [
+                  "034",
+                  "134",
+                  "234",
+                  "345",
+                  "346"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "448",
+                  "344",
+                  "445",
+                  "337"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "345",
+                  "347",
+                  "348",
+                  "357",
+                  "358"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          }
+        ],
+        "tuning_suggestions": [
+          {
+            "area": "先验收缩比例 (prior_shrinkage)",
+            "current_value": "0.75",
+            "recommended_action": "保持 ≥ 0.75 或进一步提高至 0.85–0.95",
+            "reason": "在最近 10 期逐日实测中，五大玩法合计净盈亏 -414.0 元，同等注数随机理论期望为 -365.5 元。样本外未出现稳定超额收益，调低收缩比例只会放大短期噪声过拟合，建议保持强收缩、仅把模型当作结构化缩水工具。"
+          },
+          {
+            "area": "直选与组三注数配额 (zhixuan_picks / zu3_picks)",
+            "current_value": "直选 5 注 / 组三 5 注",
+            "recommended_action": "直选保持 ≤ 5 注；组三改为“仅观察形态，不每期固定跟投”",
+            "reason": "直选 10 期命中 0 次（理论单期仅 0.5%），组三命中 0 次（理论单期仅 1.5%）。组三本身全盘仅占 27%，每期固定跟买极易连续空窗，建议改为低频娱乐或并入 10 选 5 组六观察。"
+          },
+          {
+            "area": "和值包点与胆拖预算分配 (sum_min/max / dantuo_dan_count)",
+            "current_value": "和值 12-16 / 胆拖 2 胆全拖",
+            "recommended_action": "严守单期 ≤ 20 元总预算；不建议放宽为“直选全包单一和值（最高75注/150元）”",
+            "reason": "精简和值包点 10 期投入 200 元（命中 0 次），2胆全拖投入 160 元（命中 2 次）。若放宽到全包单一和值直选，单期成本飙升至 150 元且仍为约 52% 固定返奖率，资金回撤会成倍放大。"
+          },
+          {
+            "area": "排列3 滑动窗口长度 (recent_window)",
+            "current_value": "30 期",
+            "recommended_action": "待接入 1,000+ 期真实官方历史后，对 30/60/100 期窗口做配对回放再定夺",
+            "reason": "10 期样本方差极大，不足以作为调参依据；遵循冻结判据原则，仅在 ≥ 200 期样本外显著改善时才修改窗口参数。"
+          }
+        ]
+      },
+      "play_templates": [
+        {
+          "template_id": "two_dan_all_tuo_zu6",
+          "name": "双胆全拖（组六）",
+          "play_type": "zu6",
+          "tickets_count": 8,
+          "cost_rmb": 16,
+          "theoretical_hit_prob": 0.048,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "定2个胆码拖其余8码，仅8注16元，适合低预算体验"
+        },
+        {
+          "template_id": "pick5_zu6",
+          "name": "10选5半包组六（5码组六）",
+          "play_type": "zu6",
+          "tickets_count": 10,
+          "cost_rmb": 20,
+          "theoretical_hit_prob": 0.06,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "剔除5个号留5码组六复式（C(5,3)=10注），贴合20元预算上限"
+        },
+        {
+          "template_id": "xiaobao_2pos",
+          "name": "小包（二码定位包号）",
+          "play_type": "zhixuan",
+          "tickets_count": 10,
+          "cost_rmb": 20,
+          "theoretical_hit_prob": 0.01,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "固定两位数字，包第三位0-9共10注"
+        },
+        {
+          "template_id": "pick5_zu3",
+          "name": "10选5半包组三（5码组三）",
+          "play_type": "zu3",
+          "tickets_count": 20,
+          "cost_rmb": 40,
+          "theoretical_hit_prob": 0.06,
+          "single_hit_prize_rmb": 346,
+          "expected_return_rate": 0.519,
+          "note": "留5码包组三（5×4=20注）"
+        },
+        {
+          "template_id": "one_dan_all_tuo_mix",
+          "name": "一胆全拖（组六+组三+豹子）",
+          "play_type": "mix",
+          "tickets_count": 55,
+          "cost_rmb": 110,
+          "theoretical_hit_prob": 0.271,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.528,
+          "note": "含组六36注+组三18注+豹子1注，只要开奖含该胆码即中"
+        },
+        {
+          "template_id": "kill1_pack9_zu6",
+          "name": "杀一包九（9码组六全包）",
+          "play_type": "zu6",
+          "tickets_count": 84,
+          "cost_rmb": 168,
+          "theoretical_hit_prob": 0.504,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "杀掉1个不看好的数字，剩余9码组六全包（C(9,3)=84注）"
+        },
+        {
+          "template_id": "dabao_1pos",
+          "name": "大包（一码定位包号）",
+          "play_type": "zhixuan",
+          "tickets_count": 100,
+          "cost_rmb": 200,
+          "theoretical_hit_prob": 0.1,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "固定某一位1个数字，包其余两位00-99共100注"
+        },
+        {
+          "template_id": "half_pack_1_8",
+          "name": "1/8 大小半包（5×5×5）",
+          "play_type": "zhixuan",
+          "tickets_count": 125,
+          "cost_rmb": 250,
+          "theoretical_hit_prob": 0.125,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "每位选大(5-9)或小(0-4)5码，理论间隔8期"
+        }
+      ],
+      "budget_guard": {
+        "allowed": true,
+        "reasons": [],
+        "budget_cap_rmb": 20,
+        "max_multiplier": 99
+      },
+      "experiments": [
+        {
+          "id": "EXP-02",
+          "name": "1/8大小半包间隔倍率>=3.0追杀压力测试",
+          "sample_issues": 250,
+          "min_sample_issues": 200,
+          "triggered_bets": 66,
+          "hits": 11,
+          "total_cost_rmb": 16500,
+          "total_payout_rmb": 11440,
+          "net_roi": -0.3067,
+          "mc_random_avg_roi": -0.4869,
+          "max_consecutive_miss": 17,
+          "max_drawdown_rmb": 6430,
+          "verdict": "HIGH_RISK_REJECTED",
+          "note": "确认长期负期望且存在高连黑/回撤风险，禁止进入推荐方案。"
+        },
+        {
+          "id": "EXP-03",
+          "name": "百位连续3期同大小后“换向”对照实验",
+          "sample_issues": 250,
+          "min_sample_issues": 200,
+          "triggers": 50,
+          "hits": 27,
+          "hit_rate": 0.54,
+          "uniform_baseline_rate": 0.5,
+          "two_sided_p_value": 0.571608,
+          "net_roi": -0.4384,
+          "verdict": "REJECTED_NO_EDGE",
+          "note": "换向命中率围绕 50% 随机波动，无法克服返奖率损耗，证伪留档。"
+        }
+      ],
+      "locked_snapshot": {
+        "lottery": "pl3",
+        "target_issue": "2026251",
+        "strategies": {
+          "radars": [
+            {
+              "id": "radar_balanced",
+              "title": "均衡形态参考（主走廊）",
+              "tag": "结构密集区",
+              "risk_level": "MEDIUM",
+              "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选空间。",
+              "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+            },
+            {
+              "id": "radar_low_var",
+              "title": "低方差组选参考",
+              "tag": "预算可控",
+              "risk_level": "LOW",
+              "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+              "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+            },
+            {
+              "id": "radar_risk_watch",
+              "title": "高风险 / 偏态观察池",
+              "tag": "禁止盲目追杀",
+              "risk_level": "HIGH",
+              "summary": "当前遗漏最高 1/8 半包：小小小 （已漏 16 期，间隔倍率 2.0x）",
+              "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+            }
+          ],
+          "plays": {
+            "zhixuan": {
+              "numbers": [
+                "745",
+                "743",
+                "725",
+                "705",
+                "735"
+              ],
+              "tickets_count": 5,
+              "cost_rmb": 10
+            },
+            "hezhi": {
+              "numbers": [
+                "357",
+                "267",
+                "078",
+                "456",
+                "348",
+                "249",
+                "069",
+                "258",
+                "159",
+                "168"
+              ],
+              "tickets_count": 10,
+              "cost_rmb": 20
+            },
+            "dantuo": {
+              "numbers": [
+                "047",
+                "147",
+                "247",
+                "347",
+                "457",
+                "467",
+                "478",
+                "479"
+              ],
+              "tickets_count": 8,
+              "cost_rmb": 16
+            },
+            "zu3": {
+              "numbers": [
+                "447",
+                "337",
+                "448",
+                "339",
+                "336"
+              ],
+              "tickets_count": 5,
+              "cost_rmb": 10
+            },
+            "zu6": {
+              "numbers": [
+                "345",
+                "347",
+                "349",
+                "357",
+                "359",
+                "379",
+                "457",
+                "459",
+                "479",
+                "579"
+              ],
+              "tickets_count": 10,
+              "cost_rmb": 20
+            }
+          }
+        },
+        "locked_at_utc": "2026-12-10T07:37:08Z",
+        "sha256": "58e760ddb9af3f416c5aa79fe3ca4078fabf78c0cff6d7b216affa0e6938ae0c"
+      },
+      "shadow_summary": {
+        "rows_count": 90,
+        "total_cost_rmb": 1680,
+        "total_payout_rmb": 2422,
+        "net_rmb": 742,
+        "baseline_random_net_rmb": -642,
+        "recent_ledger": [
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "635",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026250-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "635",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "157",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026250-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "635",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026250-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "687",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026249-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "687",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026249-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "687",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026249-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "174",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026248-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "174",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026248-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "174",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "153",
+            "sha256_lock": "shadow-pl3-2026248-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "762",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026247-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "762",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026247-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "762",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026247-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "273",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026246-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "273",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026246-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "273",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026246-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "959",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-pl3-2026245-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "959",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-pl3-2026245-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "959",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "153",
+            "sha256_lock": "shadow-pl3-2026245-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          }
+        ]
+      },
+      "recent_draws": [
+        {
+          "issue": "2026250",
+          "draw_date": "2026-12-06",
+          "code": "635",
+          "trial_code": null,
+          "sum": 14,
+          "span": 3,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "002",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026249",
+          "draw_date": "2026-12-05",
+          "code": "687",
+          "trial_code": null,
+          "sum": 21,
+          "span": 2,
+          "group_type": "组六",
+          "size_ratio": "3:0",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "021",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026248",
+          "draw_date": "2026-12-04",
+          "code": "174",
+          "trial_code": null,
+          "sum": 12,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "111",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026247",
+          "draw_date": "2026-12-03",
+          "code": "762",
+          "trial_code": null,
+          "sum": 15,
+          "span": 5,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "2:1",
+          "road_pattern": "102",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026246",
+          "draw_date": "2026-12-02",
+          "code": "273",
+          "trial_code": null,
+          "sum": 12,
+          "span": 5,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "2:1",
+          "prime_ratio": "3:0",
+          "road_pattern": "210",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026245",
+          "draw_date": "2026-12-01",
+          "code": "959",
+          "trial_code": null,
+          "sum": 23,
+          "span": 4,
+          "group_type": "组三",
+          "size_ratio": "3:0",
+          "parity_ratio": "3:0",
+          "prime_ratio": "1:2",
+          "road_pattern": "020",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026244",
+          "draw_date": "2026-11-30",
+          "code": "407",
+          "trial_code": null,
+          "sum": 11,
+          "span": 7,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "101",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026243",
+          "draw_date": "2026-11-29",
+          "code": "762",
+          "trial_code": null,
+          "sum": 15,
+          "span": 5,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "2:1",
+          "road_pattern": "102",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026242",
+          "draw_date": "2026-11-28",
+          "code": "749",
+          "trial_code": null,
+          "sum": 20,
+          "span": 5,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "2:1",
+          "prime_ratio": "1:2",
+          "road_pattern": "110",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026241",
+          "draw_date": "2026-11-27",
+          "code": "625",
+          "trial_code": null,
+          "sum": 13,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "2:1",
+          "road_pattern": "022",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026240",
+          "draw_date": "2026-11-26",
+          "code": "643",
+          "trial_code": null,
+          "sum": 13,
+          "span": 3,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "010",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026239",
+          "draw_date": "2026-11-25",
+          "code": "205",
+          "trial_code": null,
+          "sum": 7,
+          "span": 5,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "1:2",
+          "prime_ratio": "2:1",
+          "road_pattern": "202",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026238",
+          "draw_date": "2026-11-24",
+          "code": "285",
+          "trial_code": null,
+          "sum": 15,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "2:1",
+          "road_pattern": "222",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026237",
+          "draw_date": "2026-11-23",
+          "code": "845",
+          "trial_code": null,
+          "sum": 17,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "212",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026236",
+          "draw_date": "2026-11-22",
+          "code": "371",
+          "trial_code": null,
+          "sum": 11,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "3:0",
+          "prime_ratio": "3:0",
+          "road_pattern": "011",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026235",
+          "draw_date": "2026-11-21",
+          "code": "799",
+          "trial_code": null,
+          "sum": 25,
+          "span": 2,
+          "group_type": "组三",
+          "size_ratio": "3:0",
+          "parity_ratio": "3:0",
+          "prime_ratio": "1:2",
+          "road_pattern": "100",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026234",
+          "draw_date": "2026-11-20",
+          "code": "033",
+          "trial_code": null,
+          "sum": 6,
+          "span": 3,
+          "group_type": "组三",
+          "size_ratio": "0:3",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "000",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026233",
+          "draw_date": "2026-11-19",
+          "code": "685",
+          "trial_code": null,
+          "sum": 19,
+          "span": 3,
+          "group_type": "组六",
+          "size_ratio": "3:0",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "022",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026232",
+          "draw_date": "2026-11-18",
+          "code": "323",
+          "trial_code": null,
+          "sum": 8,
+          "span": 1,
+          "group_type": "组三",
+          "size_ratio": "0:3",
+          "parity_ratio": "2:1",
+          "prime_ratio": "3:0",
+          "road_pattern": "020",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026231",
+          "draw_date": "2026-11-17",
+          "code": "999",
+          "trial_code": null,
+          "sum": 27,
+          "span": 0,
+          "group_type": "豹子",
+          "size_ratio": "3:0",
+          "parity_ratio": "3:0",
+          "prime_ratio": "0:3",
+          "road_pattern": "000",
+          "is_promo": false,
+          "limit_note": ""
+        }
+      ]
+    },
+    "fc3d": {
+      "config": {
+        "code": "fc3d",
+        "name": "福彩3D",
+        "issuer": "中国福利彩票",
+        "has_trial_code": true,
+        "return_rate_pct": 53.0,
+        "expected_return_per_2rmb": 1.04,
+        "max_multiplier": 50,
+        "max_multi_issue": 7,
+        "official_play_count": 13,
+        "ticket_price_rmb": 2,
+        "prizes_rmb": {
+          "zhixuan": 1040,
+          "zu3": 346,
+          "zu6": 173,
+          "1d": 10,
+          "guess_1d_1": 2,
+          "guess_1d_2": 12,
+          "guess_1d_3": 230,
+          "2d": 104,
+          "guess_2d_same": 37,
+          "guess_2d_diff": 19,
+          "tongxuan1": 470,
+          "tongxuan2": 21,
+          "baoxuan3_full": 693,
+          "baoxuan3_group": 173,
+          "baoxuan6_full": 606,
+          "baoxuan6_group": 86,
+          "guess_size": 6,
+          "guess_parity": 8,
+          "guess_triple": 104,
+          "tractor": 65
+        },
+        "hezhi_prizes_rmb": {
+          "0": 1040,
+          "27": 1040,
+          "1": 345,
+          "26": 345,
+          "2": 172,
+          "25": 172,
+          "3": 104,
+          "24": 104,
+          "4": 69,
+          "23": 69,
+          "5": 49,
+          "22": 49,
+          "6": 37,
+          "21": 37,
+          "7": 29,
+          "20": 29,
+          "8": 23,
+          "19": 23,
+          "9": 19,
+          "18": 19,
+          "10": 16,
+          "17": 16,
+          "11": 15,
+          "16": 15,
+          "12": 15,
+          "15": 15,
+          "13": 14,
+          "14": 14
+        },
+        "supported_plays": [
+          "zhixuan",
+          "zu3",
+          "zu6",
+          "1d",
+          "guess_1d",
+          "2d",
+          "guess_2d",
+          "tongxuan",
+          "baoxuan3",
+          "baoxuan6",
+          "guess_size",
+          "guess_parity",
+          "guess_triple",
+          "tractor",
+          "hezhi",
+          "dingwei_dantuo"
+        ],
+        "data_file": "data/fc3d/draws.csv"
+      },
+      "coverage": {
+        "plays": [
+          {
+            "id": "zhixuan",
+            "name": "直选（定位精选）",
+            "status": "已纳入",
+            "detail": "主走廊和值 + 跨度3-7 + 排顺子/全同路，输出具体直选号"
+          },
+          {
+            "id": "hezhi",
+            "name": "和值（主走廊包点）",
+            "status": "已纳入",
+            "detail": "输出核心和值点、直选/组选总注数与预算内精选包点号"
+          },
+          {
+            "id": "dantuo",
+            "name": "胆拖（不定位 / 3D定位）",
+            "status": "已纳入",
+            "detail": "排3不定位2胆全拖组六；3D同步附定位胆拖参考"
+          },
+          {
+            "id": "zu3",
+            "name": "组三（对子精选）",
+            "status": "已纳入",
+            "detail": "输出精选对子组合并提示27%低频特征与防重仓预警"
+          },
+          {
+            "id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "status": "已纳入",
+            "detail": "输出5码组六复式完整10注展开号，贴合20元单期预算"
+          }
+        ],
+        "filters": [
+          "和值范围（含主走廊 12-16 / 杀极端区 0-8, 19-27）",
+          "跨度范围（默认常规 3-7）",
+          "形态切分（组六 / 组三 / 豹子）",
+          "胆码必含（1胆 / 2胆）与杀号剔除",
+          "大小比（01234小 / 56789大）与 1/8 大小半包",
+          "单双比（13579单 / 02468双）",
+          "质合比（圈内口径：12357质 / 04689合）",
+          "边中比（89012边 / 34567中）与 012 路",
+          "排除拖拉机（顺子）与全同路"
+        ]
+      },
+      "sample_count": 250,
+      "data_source_type": "demo_snapshot",
+      "uniform_prior": {
+        "single_digit_prob": 0.1,
+        "zhixuan_combo_prob": 0.001,
+        "half_pack_prob": 0.125,
+        "half_pack_theoretical_interval": 8.0,
+        "zu6_theoretical_prob": 0.72,
+        "zu3_theoretical_prob": 0.27,
+        "leopard_theoretical_prob": 0.01
+      },
+      "recent_morphology": {
+        "window": 30,
+        "zu6_ratio": 0.7333,
+        "zu3_ratio": 0.2667,
+        "leopard_ratio": 0.0,
+        "main_corridor_ratio": 0.2333,
+        "golden_span_ratio": 0.7667,
+        "latest_draw": {
+          "issue": "2026250",
+          "draw_date": "2026-12-06",
+          "code": "717",
+          "trial_code": "399",
+          "morphology": {
+            "code": "717",
+            "sum": 15,
+            "sum_tail": 5,
+            "span": 6,
+            "group_type": "组三",
+            "size_pattern": "大小大",
+            "size_ratio": "2:1",
+            "parity_pattern": "单单单",
+            "parity_ratio": "3:0",
+            "prime_pattern": "质质质",
+            "prime_ratio": "3:0",
+            "edge_pattern": "中边中",
+            "edge_ratio": "1:2",
+            "road_pattern": "111",
+            "is_tractor": false,
+            "is_all_same_road": true,
+            "is_main_corridor": true,
+            "is_extreme_sum": false,
+            "is_golden_span": true
+          }
+        }
+      },
+      "position_stats_100": {
+        "百位": [
+          {
+            "digit": 0,
+            "freq": 15,
+            "window_rate": 0.15,
+            "current_missing": 16,
+            "max_missing": 21,
+            "interval_ratio": 1.6
+          },
+          {
+            "digit": 1,
+            "freq": 11,
+            "window_rate": 0.11,
+            "current_missing": 20,
+            "max_missing": 27,
+            "interval_ratio": 2.0
+          },
+          {
+            "digit": 2,
+            "freq": 5,
+            "window_rate": 0.05,
+            "current_missing": 4,
+            "max_missing": 71,
+            "interval_ratio": 0.4
+          },
+          {
+            "digit": 3,
+            "freq": 6,
+            "window_rate": 0.06,
+            "current_missing": 2,
+            "max_missing": 29,
+            "interval_ratio": 0.2
+          },
+          {
+            "digit": 4,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 3,
+            "max_missing": 36,
+            "interval_ratio": 0.3
+          },
+          {
+            "digit": 5,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 19,
+            "max_missing": 59,
+            "interval_ratio": 1.9
+          },
+          {
+            "digit": 6,
+            "freq": 11,
+            "window_rate": 0.11,
+            "current_missing": 1,
+            "max_missing": 32,
+            "interval_ratio": 0.1
+          },
+          {
+            "digit": 7,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 0,
+            "max_missing": 29,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 8,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 28,
+            "max_missing": 38,
+            "interval_ratio": 2.8
+          },
+          {
+            "digit": 9,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 10,
+            "max_missing": 31,
+            "interval_ratio": 1.0
+          }
+        ],
+        "十位": [
+          {
+            "digit": 0,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 9,
+            "max_missing": 31,
+            "interval_ratio": 0.9
+          },
+          {
+            "digit": 1,
+            "freq": 13,
+            "window_rate": 0.13,
+            "current_missing": 0,
+            "max_missing": 51,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 2,
+            "freq": 10,
+            "window_rate": 0.1,
+            "current_missing": 14,
+            "max_missing": 46,
+            "interval_ratio": 1.4
+          },
+          {
+            "digit": 3,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 6,
+            "max_missing": 33,
+            "interval_ratio": 0.6
+          },
+          {
+            "digit": 4,
+            "freq": 15,
+            "window_rate": 0.15,
+            "current_missing": 2,
+            "max_missing": 21,
+            "interval_ratio": 0.2
+          },
+          {
+            "digit": 5,
+            "freq": 11,
+            "window_rate": 0.11,
+            "current_missing": 10,
+            "max_missing": 30,
+            "interval_ratio": 1.0
+          },
+          {
+            "digit": 6,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 16,
+            "max_missing": 31,
+            "interval_ratio": 1.6
+          },
+          {
+            "digit": 7,
+            "freq": 6,
+            "window_rate": 0.06,
+            "current_missing": 11,
+            "max_missing": 34,
+            "interval_ratio": 1.1
+          },
+          {
+            "digit": 8,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 1,
+            "max_missing": 37,
+            "interval_ratio": 0.1
+          },
+          {
+            "digit": 9,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 4,
+            "max_missing": 31,
+            "interval_ratio": 0.4
+          }
+        ],
+        "个位": [
+          {
+            "digit": 0,
+            "freq": 15,
+            "window_rate": 0.15,
+            "current_missing": 3,
+            "max_missing": 28,
+            "interval_ratio": 0.3
+          },
+          {
+            "digit": 1,
+            "freq": 12,
+            "window_rate": 0.12,
+            "current_missing": 13,
+            "max_missing": 52,
+            "interval_ratio": 1.3
+          },
+          {
+            "digit": 2,
+            "freq": 13,
+            "window_rate": 0.13,
+            "current_missing": 5,
+            "max_missing": 30,
+            "interval_ratio": 0.5
+          },
+          {
+            "digit": 3,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 11,
+            "max_missing": 33,
+            "interval_ratio": 1.1
+          },
+          {
+            "digit": 4,
+            "freq": 10,
+            "window_rate": 0.1,
+            "current_missing": 22,
+            "max_missing": 33,
+            "interval_ratio": 2.2
+          },
+          {
+            "digit": 5,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 1,
+            "max_missing": 24,
+            "interval_ratio": 0.1
+          },
+          {
+            "digit": 6,
+            "freq": 7,
+            "window_rate": 0.07,
+            "current_missing": 9,
+            "max_missing": 30,
+            "interval_ratio": 0.9
+          },
+          {
+            "digit": 7,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 0,
+            "max_missing": 43,
+            "interval_ratio": 0.0
+          },
+          {
+            "digit": 8,
+            "freq": 8,
+            "window_rate": 0.08,
+            "current_missing": 17,
+            "max_missing": 27,
+            "interval_ratio": 1.7
+          },
+          {
+            "digit": 9,
+            "freq": 9,
+            "window_rate": 0.09,
+            "current_missing": 2,
+            "max_missing": 51,
+            "interval_ratio": 0.2
+          }
+        ]
+      },
+      "half_pack_missing": [
+        {
+          "pattern": "小大大",
+          "current_missing": 40,
+          "max_missing": 40,
+          "theoretical_interval": 8,
+          "interval_ratio": 5.0,
+          "high_risk_flag": true
+        },
+        {
+          "pattern": "大大小",
+          "current_missing": 10,
+          "max_missing": 21,
+          "theoretical_interval": 8,
+          "interval_ratio": 1.25,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小小小",
+          "current_missing": 7,
+          "max_missing": 24,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.88,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大小小",
+          "current_missing": 6,
+          "max_missing": 20,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.75,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小大小",
+          "current_missing": 3,
+          "max_missing": 37,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.38,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "小小大",
+          "current_missing": 2,
+          "max_missing": 42,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.25,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大大大",
+          "current_missing": 1,
+          "max_missing": 25,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.12,
+          "high_risk_flag": false
+        },
+        {
+          "pattern": "大小大",
+          "current_missing": 0,
+          "max_missing": 24,
+          "theoretical_interval": 8,
+          "interval_ratio": 0.0,
+          "high_risk_flag": false
+        }
+      ],
+      "radars": [
+        {
+          "id": "radar_balanced",
+          "title": "均衡形态参考（主走廊）",
+          "tag": "结构密集区",
+          "risk_level": "MEDIUM",
+          "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选空间。",
+          "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+        },
+        {
+          "id": "radar_low_var",
+          "title": "低方差组选参考",
+          "tag": "预算可控",
+          "risk_level": "LOW",
+          "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+          "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+        },
+        {
+          "id": "radar_risk_watch",
+          "title": "高风险 / 偏态观察池",
+          "tag": "禁止盲目追杀",
+          "risk_level": "HIGH",
+          "summary": "当前遗漏最高 1/8 半包：小大大 （已漏 40 期，间隔倍率 5.0x）",
+          "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+        }
+      ],
+      "next_forecast": {
+        "lottery": "fc3d",
+        "target_issue": "2026251",
+        "history_issues_used": 250,
+        "params": {
+          "recent_window": 30,
+          "prior_shrinkage": 0.75,
+          "reversion_weight": 0.35,
+          "sum_min": 12,
+          "sum_max": 16,
+          "span_min": 3,
+          "span_max": 7,
+          "zhixuan_picks": 5,
+          "zu3_picks": 5,
+          "zu6_code_count": 5,
+          "dantuo_dan_count": 2,
+          "budget_cap_rmb": 20
+        },
+        "digit_ranking": [
+          {
+            "digit": 0,
+            "weight": 0.10739
+          },
+          {
+            "digit": 2,
+            "weight": 0.10342
+          },
+          {
+            "digit": 9,
+            "weight": 0.10286
+          },
+          {
+            "digit": 1,
+            "weight": 0.10233
+          },
+          {
+            "digit": 4,
+            "weight": 0.10189
+          },
+          {
+            "digit": 7,
+            "weight": 0.10071
+          },
+          {
+            "digit": 3,
+            "weight": 0.09769
+          },
+          {
+            "digit": 8,
+            "weight": 0.09605
+          },
+          {
+            "digit": 5,
+            "weight": 0.09489
+          },
+          {
+            "digit": 6,
+            "weight": 0.09278
+          }
+        ],
+        "position_top3": {
+          "百位": [
+            9,
+            7,
+            4
+          ],
+          "十位": [
+            2,
+            0,
+            4
+          ],
+          "个位": [
+            0,
+            1,
+            9
+          ]
+        },
+        "plays": {
+          "zhixuan": {
+            "play_id": "zhixuan",
+            "name": "直选（定位精选）",
+            "mode": "直选单式",
+            "numbers": [
+              "922",
+              "924",
+              "750",
+              "923",
+              "751"
+            ],
+            "tickets_count": 5,
+            "cost_rmb": 10,
+            "single_hit_prize_rmb": 1040,
+            "theoretical_hit_prob": 0.005,
+            "within_budget": true,
+            "rationale": "主走廊和值(12-16) + 跨度(3-7) + 排顺子/全同路，按位置收缩权重取前 5 注。"
+          },
+          "hezhi": {
+            "play_id": "hezhi",
+            "name": "和值（主走廊包点 12）",
+            "mode": "组六精选包点（同步附直选全包参考）",
+            "target_sum": 12,
+            "numbers": [
+              "129",
+              "039",
+              "048",
+              "147",
+              "057",
+              "237",
+              "246",
+              "138",
+              "345",
+              "156"
+            ],
+            "all_group_count": 14,
+            "all_zhixuan_count": 73,
+            "tickets_count": 10,
+            "cost_rmb": 20,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.06,
+            "within_budget": true,
+            "rationale": "和值 12 位于主走廊密集区（直选共 73 注 / 组选共 14 注），截取权重靠前的 10 注组六控制单期成本。"
+          },
+          "dantuo": {
+            "play_id": "dantuo",
+            "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+            "mode": "不定位2胆全拖（组六）",
+            "dan_codes": [
+              0,
+              2
+            ],
+            "tuo_codes": [
+              1,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9
+            ],
+            "numbers": [
+              "012",
+              "023",
+              "024",
+              "025",
+              "026",
+              "027",
+              "028",
+              "029"
+            ],
+            "tickets_count": 8,
+            "cost_rmb": 16,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.048,
+            "within_budget": true,
+            "fc3d_dingwei_ref": {
+              "bai_dan": 9,
+              "shi_tuo": [
+                2,
+                0,
+                4
+              ],
+              "ge_tuo": [
+                0,
+                1,
+                9
+              ],
+              "numbers": [
+                "920",
+                "921",
+                "929",
+                "900",
+                "901",
+                "909",
+                "940",
+                "941",
+                "949"
+              ],
+              "tickets_count": 9,
+              "cost_rmb": 18
+            },
+            "rationale": "不定位双胆 [0, 2] 拖其余 8 码展开 8 注组六，单期 16 元；开奖组六同时含双胆即中。"
+          },
+          "zu3": {
+            "play_id": "zu3",
+            "name": "组三（对子精选）",
+            "mode": "组三单式精选",
+            "numbers": [
+              "229",
+              "002",
+              "009",
+              "001",
+              "004"
+            ],
+            "tickets_count": 5,
+            "cost_rmb": 10,
+            "single_hit_prize_rmb": 346,
+            "theoretical_hit_prob": 0.015,
+            "within_budget": true,
+            "rationale": "基于综合权重前4码 [0, 2, 9, 1] 构造对子，优先保留主走廊和值区间，严控 5 注（组三理论出现率仅 27%，切忌重仓）。"
+          },
+          "zu6": {
+            "play_id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "mode": "5码组六复式",
+            "base_digits": [
+              0,
+              1,
+              2,
+              4,
+              9
+            ],
+            "numbers": [
+              "012",
+              "014",
+              "019",
+              "024",
+              "029",
+              "049",
+              "124",
+              "129",
+              "149",
+              "249"
+            ],
+            "tickets_count": 10,
+            "cost_rmb": 20,
+            "single_hit_prize_rmb": 173,
+            "theoretical_hit_prob": 0.06,
+            "within_budget": true,
+            "rationale": "选取综合分前5码 [0, 1, 2, 4, 9] 构成 5 码组六复式（10注/20元），覆盖 6% 全组合空间，体验较均衡。"
+          }
+        }
+      },
+      "walk_forward_backtest": {
+        "lottery": "fc3d",
+        "eval_days": 10,
+        "issue_range": "2026241 ~ 2026250",
+        "play_summaries": {
+          "zhixuan": {
+            "play_id": "zhixuan",
+            "name": "直选（定位精选）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.005,
+            "total_cost_rmb": 100,
+            "total_payout_rmb": 0,
+            "net_rmb": -100,
+            "roi": -1.0,
+            "random_expected_net_rmb": -48.0,
+            "random_expected_roi": -0.48,
+            "random_sim_hits": 0
+          },
+          "hezhi": {
+            "play_id": "hezhi",
+            "name": "和值（主走廊包点 12）",
+            "days": 10,
+            "hits": 1,
+            "hit_rate": 0.1,
+            "theoretical_hit_prob": 0.06,
+            "total_cost_rmb": 200,
+            "total_payout_rmb": 173,
+            "net_rmb": -27,
+            "roi": -0.135,
+            "random_expected_net_rmb": -96.2,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 1
+          },
+          "dantuo": {
+            "play_id": "dantuo",
+            "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.048,
+            "total_cost_rmb": 160,
+            "total_payout_rmb": 0,
+            "net_rmb": -160,
+            "roi": -1.0,
+            "random_expected_net_rmb": -76.96,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 1
+          },
+          "zu3": {
+            "play_id": "zu3",
+            "name": "组三（对子精选）",
+            "days": 10,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "theoretical_hit_prob": 0.015,
+            "total_cost_rmb": 100,
+            "total_payout_rmb": 0,
+            "net_rmb": -100,
+            "roi": -1.0,
+            "random_expected_net_rmb": -48.1,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 0
+          },
+          "zu6": {
+            "play_id": "zu6",
+            "name": "组六（10选5半包复式）",
+            "days": 10,
+            "hits": 1,
+            "hit_rate": 0.1,
+            "theoretical_hit_prob": 0.06,
+            "total_cost_rmb": 200,
+            "total_payout_rmb": 173,
+            "net_rmb": -27,
+            "roi": -0.135,
+            "random_expected_net_rmb": -96.2,
+            "random_expected_roi": -0.481,
+            "random_sim_hits": 1
+          }
+        },
+        "daily_records": [
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "actual_code": "717",
+            "actual_sum": 15,
+            "actual_span": 6,
+            "actual_group_type": "组三",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "924",
+                  "923",
+                  "429",
+                  "925"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "039",
+                  "048",
+                  "147",
+                  "057"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "013",
+                  "014",
+                  "015",
+                  "016"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "228",
+                  "001",
+                  "002",
+                  "009"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "actual_code": "685",
+            "actual_sum": 19,
+            "actual_span": 3,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "924",
+                  "942",
+                  "923",
+                  "760"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "039",
+                  "147",
+                  "048",
+                  "246"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "013",
+                  "014",
+                  "015",
+                  "016"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "001",
+                  "002",
+                  "011",
+                  "022"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "actual_code": "349",
+            "actual_sum": 16,
+            "actual_span": 6,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "924",
+                  "923",
+                  "760"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "039",
+                  "048",
+                  "246"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "013",
+                  "014",
+                  "015",
+                  "016"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "447",
+                  "011",
+                  "001",
+                  "112"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "actual_code": "480",
+            "actual_sum": 12,
+            "actual_span": 8,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "924",
+                  "923",
+                  "952"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "039",
+                  "147",
+                  "237",
+                  "057"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": true,
+                "payout_rmb": 173,
+                "net_rmb": 153,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "013",
+                  "014",
+                  "015",
+                  "016"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "011",
+                  "119",
+                  "112",
+                  "001"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "actual_code": "290",
+            "actual_sum": 11,
+            "actual_span": 9,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "952",
+                  "932",
+                  "924"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "039",
+                  "237",
+                  "057"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": 153
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "019",
+                  "129",
+                  "139",
+                  "149",
+                  "159"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "119",
+                  "112",
+                  "199",
+                  "011"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "017",
+                  "019",
+                  "027",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": true,
+                "payout_rmb": 173,
+                "net_rmb": 153,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "actual_code": "282",
+            "actual_sum": 12,
+            "actual_span": 6,
+            "actual_group_type": "组三",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "923",
+                  "943",
+                  "924"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "039",
+                  "057",
+                  "048"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "019",
+                  "129",
+                  "139",
+                  "149",
+                  "159"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "447",
+                  "119",
+                  "114",
+                  "199",
+                  "011"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": 153
+              }
+            }
+          },
+          {
+            "issue": "2026244",
+            "draw_date": "2026-11-30",
+            "actual_code": "730",
+            "actual_sum": 10,
+            "actual_span": 7,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "923",
+                  "952",
+                  "943"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "039",
+                  "246",
+                  "237"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "019",
+                  "129",
+                  "139",
+                  "149",
+                  "159"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "447",
+                  "119",
+                  "114",
+                  "112"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026243",
+            "draw_date": "2026-11-29",
+            "actual_code": "430",
+            "actual_sum": 7,
+            "actual_span": 4,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "942",
+                  "924",
+                  "923",
+                  "529"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "246",
+                  "156",
+                  "237"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "123",
+                  "124",
+                  "125",
+                  "126"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": 157
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "447",
+                  "112",
+                  "119",
+                  "114"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "124",
+                  "127",
+                  "129",
+                  "147",
+                  "149"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026242",
+            "draw_date": "2026-11-28",
+            "actual_code": "747",
+            "actual_sum": 18,
+            "actual_span": 3,
+            "actual_group_type": "组三",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "924",
+                  "942",
+                  "923",
+                  "952"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "246",
+                  "156",
+                  "057"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "012",
+                  "123",
+                  "124",
+                  "125",
+                  "126"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "447",
+                  "112",
+                  "119",
+                  "114"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "012",
+                  "014",
+                  "019",
+                  "024",
+                  "029"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          },
+          {
+            "issue": "2026241",
+            "draw_date": "2026-11-27",
+            "actual_code": "206",
+            "actual_sum": 8,
+            "actual_span": 6,
+            "actual_group_type": "组六",
+            "plays": {
+              "zhixuan": {
+                "name": "直选（定位精选）",
+                "recommended_preview": [
+                  "922",
+                  "924",
+                  "942",
+                  "923",
+                  "952"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "hezhi": {
+                "name": "和值（主走廊包点 12）",
+                "recommended_preview": [
+                  "129",
+                  "147",
+                  "156",
+                  "246",
+                  "057"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              },
+              "dantuo": {
+                "name": "胆拖（2胆全拖 + 3D定位胆拖）",
+                "recommended_preview": [
+                  "019",
+                  "129",
+                  "139",
+                  "149",
+                  "159"
+                ],
+                "tickets_count": 8,
+                "cost_rmb": 16,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -16,
+                "random_net_rmb": -16
+              },
+              "zu3": {
+                "name": "组三（对子精选）",
+                "recommended_preview": [
+                  "229",
+                  "447",
+                  "119",
+                  "112",
+                  "199"
+                ],
+                "tickets_count": 5,
+                "cost_rmb": 10,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -10,
+                "random_net_rmb": -10
+              },
+              "zu6": {
+                "name": "组六（10选5半包复式）",
+                "recommended_preview": [
+                  "124",
+                  "125",
+                  "129",
+                  "145",
+                  "149"
+                ],
+                "tickets_count": 10,
+                "cost_rmb": 20,
+                "hit": false,
+                "payout_rmb": 0,
+                "net_rmb": -20,
+                "random_net_rmb": -20
+              }
+            }
+          }
+        ],
+        "tuning_suggestions": [
+          {
+            "area": "先验收缩比例 (prior_shrinkage)",
+            "current_value": "0.75",
+            "recommended_action": "保持 ≥ 0.75 或进一步提高至 0.85–0.95",
+            "reason": "在最近 10 期逐日实测中，五大玩法合计净盈亏 -414.0 元，同等注数随机理论期望为 -365.5 元。样本外未出现稳定超额收益，调低收缩比例只会放大短期噪声过拟合，建议保持强收缩、仅把模型当作结构化缩水工具。"
+          },
+          {
+            "area": "直选与组三注数配额 (zhixuan_picks / zu3_picks)",
+            "current_value": "直选 5 注 / 组三 5 注",
+            "recommended_action": "直选保持 ≤ 5 注；组三改为“仅观察形态，不每期固定跟投”",
+            "reason": "直选 10 期命中 0 次（理论单期仅 0.5%），组三命中 0 次（理论单期仅 1.5%）。组三本身全盘仅占 27%，每期固定跟买极易连续空窗，建议改为低频娱乐或并入 10 选 5 组六观察。"
+          },
+          {
+            "area": "和值包点与胆拖预算分配 (sum_min/max / dantuo_dan_count)",
+            "current_value": "和值 12-16 / 胆拖 2 胆全拖",
+            "recommended_action": "严守单期 ≤ 20 元总预算；不建议放宽为“直选全包单一和值（最高75注/150元）”",
+            "reason": "精简和值包点 10 期投入 200 元（命中 1 次），2胆全拖投入 160 元（命中 0 次）。若放宽到全包单一和值直选，单期成本飙升至 150 元且仍为约 52% 固定返奖率，资金回撤会成倍放大。"
+          },
+          {
+            "area": "福彩3D 专有规则与试机号护栏",
+            "current_value": "倍投上限 50 倍 / 试机号仅对照不加权",
+            "recommended_action": "继续隔离试机号，不将其纳入权重；定位胆拖单期严控 ≤ 9 注（18元）",
+            "reason": "在 EXP-01 样本外检验未显著跑赢均匀基准前，严禁把试机号加入胆码排序，避免引入伪信号。"
+          }
+        ]
+      },
+      "play_templates": [
+        {
+          "template_id": "two_dan_all_tuo_zu6",
+          "name": "双胆全拖（组六）",
+          "play_type": "zu6",
+          "tickets_count": 8,
+          "cost_rmb": 16,
+          "theoretical_hit_prob": 0.048,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "定2个胆码拖其余8码，仅8注16元，适合低预算体验"
+        },
+        {
+          "template_id": "pick5_zu6",
+          "name": "10选5半包组六（5码组六）",
+          "play_type": "zu6",
+          "tickets_count": 10,
+          "cost_rmb": 20,
+          "theoretical_hit_prob": 0.06,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "剔除5个号留5码组六复式（C(5,3)=10注），贴合20元预算上限"
+        },
+        {
+          "template_id": "xiaobao_2pos",
+          "name": "小包（二码定位包号）",
+          "play_type": "zhixuan",
+          "tickets_count": 10,
+          "cost_rmb": 20,
+          "theoretical_hit_prob": 0.01,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "固定两位数字，包第三位0-9共10注"
+        },
+        {
+          "template_id": "pick5_zu3",
+          "name": "10选5半包组三（5码组三）",
+          "play_type": "zu3",
+          "tickets_count": 20,
+          "cost_rmb": 40,
+          "theoretical_hit_prob": 0.06,
+          "single_hit_prize_rmb": 346,
+          "expected_return_rate": 0.519,
+          "note": "留5码包组三（5×4=20注）"
+        },
+        {
+          "template_id": "one_dan_all_tuo_mix",
+          "name": "一胆全拖（组六+组三+豹子）",
+          "play_type": "mix",
+          "tickets_count": 55,
+          "cost_rmb": 110,
+          "theoretical_hit_prob": 0.271,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.528,
+          "note": "含组六36注+组三18注+豹子1注，只要开奖含该胆码即中"
+        },
+        {
+          "template_id": "kill1_pack9_zu6",
+          "name": "杀一包九（9码组六全包）",
+          "play_type": "zu6",
+          "tickets_count": 84,
+          "cost_rmb": 168,
+          "theoretical_hit_prob": 0.504,
+          "single_hit_prize_rmb": 173,
+          "expected_return_rate": 0.519,
+          "note": "杀掉1个不看好的数字，剩余9码组六全包（C(9,3)=84注）"
+        },
+        {
+          "template_id": "dabao_1pos",
+          "name": "大包（一码定位包号）",
+          "play_type": "zhixuan",
+          "tickets_count": 100,
+          "cost_rmb": 200,
+          "theoretical_hit_prob": 0.1,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "固定某一位1个数字，包其余两位00-99共100注"
+        },
+        {
+          "template_id": "half_pack_1_8",
+          "name": "1/8 大小半包（5×5×5）",
+          "play_type": "zhixuan",
+          "tickets_count": 125,
+          "cost_rmb": 250,
+          "theoretical_hit_prob": 0.125,
+          "single_hit_prize_rmb": 1040,
+          "expected_return_rate": 0.52,
+          "note": "每位选大(5-9)或小(0-4)5码，理论间隔8期"
+        }
+      ],
+      "budget_guard": {
+        "allowed": false,
+        "reasons": [
+          "本月累计亏损 988 元已触发月度止损线 200 元"
+        ],
+        "budget_cap_rmb": 20,
+        "max_multiplier": 50
+      },
+      "experiments": [
+        {
+          "id": "EXP-01",
+          "name": "福彩3D官方试机号相关性检验",
+          "sample_issues": 250,
+          "min_sample_issues": 200,
+          "hits": 152,
+          "hit_rate": 0.608,
+          "uniform_baseline_rate": 0.6075,
+          "two_sided_p_value": 0.987341,
+          "verdict": "REJECTED_NO_EDGE",
+          "note": "未显著超越均匀随机基准，定性为无效预测特征，仅作展示不加权。"
+        },
+        {
+          "id": "EXP-02",
+          "name": "1/8大小半包间隔倍率>=3.0追杀压力测试",
+          "sample_issues": 250,
+          "min_sample_issues": 200,
+          "triggered_bets": 68,
+          "hits": 7,
+          "total_cost_rmb": 17000,
+          "total_payout_rmb": 7280,
+          "net_roi": -0.5718,
+          "mc_random_avg_roi": -0.4854,
+          "max_consecutive_miss": 16,
+          "max_drawdown_rmb": 10340,
+          "verdict": "HIGH_RISK_REJECTED",
+          "note": "确认长期负期望且存在高连黑/回撤风险，禁止进入推荐方案。"
+        },
+        {
+          "id": "EXP-03",
+          "name": "百位连续3期同大小后“换向”对照实验",
+          "sample_issues": 250,
+          "min_sample_issues": 200,
+          "triggers": 49,
+          "hits": 26,
+          "hit_rate": 0.5306,
+          "uniform_baseline_rate": 0.5,
+          "two_sided_p_value": 0.668235,
+          "net_roi": -0.4482,
+          "verdict": "REJECTED_NO_EDGE",
+          "note": "换向命中率围绕 50% 随机波动，无法克服返奖率损耗，证伪留档。"
+        }
+      ],
+      "locked_snapshot": {
+        "lottery": "fc3d",
+        "target_issue": "2026251",
+        "strategies": {
+          "radars": [
+            {
+              "id": "radar_balanced",
+              "title": "均衡形态参考（主走廊）",
+              "tag": "结构密集区",
+              "risk_level": "MEDIUM",
+              "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选空间。",
+              "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+            },
+            {
+              "id": "radar_low_var",
+              "title": "低方差组选参考",
+              "tag": "预算可控",
+              "risk_level": "LOW",
+              "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+              "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+            },
+            {
+              "id": "radar_risk_watch",
+              "title": "高风险 / 偏态观察池",
+              "tag": "禁止盲目追杀",
+              "risk_level": "HIGH",
+              "summary": "当前遗漏最高 1/8 半包：小大大 （已漏 40 期，间隔倍率 5.0x）",
+              "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+            }
+          ],
+          "plays": {
+            "zhixuan": {
+              "numbers": [
+                "922",
+                "924",
+                "750",
+                "923",
+                "751"
+              ],
+              "tickets_count": 5,
+              "cost_rmb": 10
+            },
+            "hezhi": {
+              "numbers": [
+                "129",
+                "039",
+                "048",
+                "147",
+                "057",
+                "237",
+                "246",
+                "138",
+                "345",
+                "156"
+              ],
+              "tickets_count": 10,
+              "cost_rmb": 20
+            },
+            "dantuo": {
+              "numbers": [
+                "012",
+                "023",
+                "024",
+                "025",
+                "026",
+                "027",
+                "028",
+                "029"
+              ],
+              "tickets_count": 8,
+              "cost_rmb": 16
+            },
+            "zu3": {
+              "numbers": [
+                "229",
+                "002",
+                "009",
+                "001",
+                "004"
+              ],
+              "tickets_count": 5,
+              "cost_rmb": 10
+            },
+            "zu6": {
+              "numbers": [
+                "012",
+                "014",
+                "019",
+                "024",
+                "029",
+                "049",
+                "124",
+                "129",
+                "149",
+                "249"
+              ],
+              "tickets_count": 10,
+              "cost_rmb": 20
+            }
+          }
+        },
+        "locked_at_utc": "2026-12-10T07:37:08Z",
+        "sha256": "8765839fd5207f902e8d6296bf45089c08c9c49974b4b46fa0c8a643cf894c52"
+      },
+      "shadow_summary": {
+        "rows_count": 90,
+        "total_cost_rmb": 1680,
+        "total_payout_rmb": 692,
+        "net_rmb": -988,
+        "baseline_random_net_rmb": -815,
+        "recent_ledger": [
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "717",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "153",
+            "sha256_lock": "shadow-fc3d-2026250-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "717",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026250-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026250",
+            "draw_date": "2026-12-06",
+            "draw_code": "717",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026250-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "685",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026249-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "685",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026249-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026249",
+            "draw_date": "2026-12-05",
+            "draw_code": "685",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026249-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "349",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "1",
+            "payout_rmb": "173",
+            "net_rmb": "153",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026248-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "349",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026248-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026248",
+            "draw_date": "2026-12-04",
+            "draw_code": "349",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026248-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "480",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026247-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "480",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026247-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026247",
+            "draw_date": "2026-12-03",
+            "draw_code": "480",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026247-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "290",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026246-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "290",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026246-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026246",
+            "draw_date": "2026-12-02",
+            "draw_code": "290",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026246-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "282",
+            "strategy_id": "shadow_corridor_watch",
+            "strategy_name": "主走廊形态观察（等效10注）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026245-s3",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "282",
+            "strategy_id": "shadow_two_dan_zu6",
+            "strategy_name": "双胆全拖组六（预算16元）",
+            "tickets_count": "8",
+            "cost_rmb": "16",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-16",
+            "baseline_random_net_rmb": "-16",
+            "sha256_lock": "shadow-fc3d-2026245-s2",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          },
+          {
+            "issue": "2026245",
+            "draw_date": "2026-12-01",
+            "draw_code": "282",
+            "strategy_id": "shadow_pick5_zu6",
+            "strategy_name": "10选5半包组六（预算20元）",
+            "tickets_count": "10",
+            "cost_rmb": "20",
+            "hit": "0",
+            "payout_rmb": "0",
+            "net_rmb": "-20",
+            "baseline_random_net_rmb": "-20",
+            "sha256_lock": "shadow-fc3d-2026245-s1",
+            "settled_at_utc": "2026-12-09T09:20:22Z"
+          }
+        ]
+      },
+      "recent_draws": [
+        {
+          "issue": "2026250",
+          "draw_date": "2026-12-06",
+          "code": "717",
+          "trial_code": "399",
+          "sum": 15,
+          "span": 6,
+          "group_type": "组三",
+          "size_ratio": "2:1",
+          "parity_ratio": "3:0",
+          "prime_ratio": "3:0",
+          "road_pattern": "111",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026249",
+          "draw_date": "2026-12-05",
+          "code": "685",
+          "trial_code": "903",
+          "sum": 19,
+          "span": 3,
+          "group_type": "组六",
+          "size_ratio": "3:0",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "022",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026248",
+          "draw_date": "2026-12-04",
+          "code": "349",
+          "trial_code": "997",
+          "sum": 16,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "2:1",
+          "prime_ratio": "1:2",
+          "road_pattern": "010",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026247",
+          "draw_date": "2026-12-03",
+          "code": "480",
+          "trial_code": "439",
+          "sum": 12,
+          "span": 8,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "0:3",
+          "prime_ratio": "0:3",
+          "road_pattern": "120",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026246",
+          "draw_date": "2026-12-02",
+          "code": "290",
+          "trial_code": "767",
+          "sum": 11,
+          "span": 9,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "200",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026245",
+          "draw_date": "2026-12-01",
+          "code": "282",
+          "trial_code": "261",
+          "sum": 12,
+          "span": 6,
+          "group_type": "组三",
+          "size_ratio": "1:2",
+          "parity_ratio": "0:3",
+          "prime_ratio": "2:1",
+          "road_pattern": "222",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026244",
+          "draw_date": "2026-11-30",
+          "code": "730",
+          "trial_code": "577",
+          "sum": 10,
+          "span": 7,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "100",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026243",
+          "draw_date": "2026-11-29",
+          "code": "430",
+          "trial_code": "801",
+          "sum": 7,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "0:3",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "100",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026242",
+          "draw_date": "2026-11-28",
+          "code": "747",
+          "trial_code": "649",
+          "sum": 18,
+          "span": 3,
+          "group_type": "组三",
+          "size_ratio": "2:1",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "111",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026241",
+          "draw_date": "2026-11-27",
+          "code": "206",
+          "trial_code": "611",
+          "sum": 8,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "0:3",
+          "prime_ratio": "1:2",
+          "road_pattern": "200",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026240",
+          "draw_date": "2026-11-26",
+          "code": "952",
+          "trial_code": "435",
+          "sum": 16,
+          "span": 7,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "2:1",
+          "prime_ratio": "2:1",
+          "road_pattern": "022",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026239",
+          "draw_date": "2026-11-25",
+          "code": "973",
+          "trial_code": "662",
+          "sum": 19,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "3:0",
+          "prime_ratio": "2:1",
+          "road_pattern": "010",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026238",
+          "draw_date": "2026-11-24",
+          "code": "970",
+          "trial_code": "700",
+          "sum": 16,
+          "span": 9,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "2:1",
+          "prime_ratio": "1:2",
+          "road_pattern": "010",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026237",
+          "draw_date": "2026-11-23",
+          "code": "401",
+          "trial_code": "368",
+          "sum": 5,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "0:3",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "101",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026236",
+          "draw_date": "2026-11-22",
+          "code": "629",
+          "trial_code": "741",
+          "sum": 17,
+          "span": 7,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "020",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026235",
+          "draw_date": "2026-11-21",
+          "code": "930",
+          "trial_code": "186",
+          "sum": 12,
+          "span": 9,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "2:1",
+          "prime_ratio": "1:2",
+          "road_pattern": "000",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026234",
+          "draw_date": "2026-11-20",
+          "code": "061",
+          "trial_code": "599",
+          "sum": 7,
+          "span": 6,
+          "group_type": "组六",
+          "size_ratio": "1:2",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "001",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026233",
+          "draw_date": "2026-11-19",
+          "code": "958",
+          "trial_code": "398",
+          "sum": 22,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "3:0",
+          "parity_ratio": "2:1",
+          "prime_ratio": "1:2",
+          "road_pattern": "022",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026232",
+          "draw_date": "2026-11-18",
+          "code": "001",
+          "trial_code": "979",
+          "sum": 1,
+          "span": 1,
+          "group_type": "组三",
+          "size_ratio": "0:3",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "001",
+          "is_promo": false,
+          "limit_note": ""
+        },
+        {
+          "issue": "2026231",
+          "draw_date": "2026-11-17",
+          "code": "548",
+          "trial_code": "415",
+          "sum": 17,
+          "span": 4,
+          "group_type": "组六",
+          "size_ratio": "2:1",
+          "parity_ratio": "1:2",
+          "prime_ratio": "1:2",
+          "road_pattern": "212",
+          "is_promo": false,
+          "limit_note": ""
+        }
+      ]
+    }
+  }
+}

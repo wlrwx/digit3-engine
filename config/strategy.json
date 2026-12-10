@@ -1,0 +1,15 @@
+{
+  "single_issue_budget_cap_rmb": 20,
+  "monthly_stop_loss_rmb": 200,
+  "allow_martingale": false,
+  "max_consecutive_miss_circuit_breaker": 8,
+  "bonus_promo": {
+    "enabled": false,
+    "label": "常规固定奖金模式",
+    "uplift_rmb": {
+      "zhixuan": 0,
+      "zu3": 0,
+      "zu6": 0
+    }
+  }
+}
