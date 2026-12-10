@@ -70,18 +70,6 @@ jobs:
             echo "No snapshot or report changes to commit."
           fi
 
-  deploy-pages:
-    needs: run-digit3-engine
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout latest main
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
@@ -90,6 +78,13 @@ jobs:
         with:
           path: "web"
 
+  deploy-pages:
+    needs: run-digit3-engine
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
