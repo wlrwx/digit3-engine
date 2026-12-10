@@ -54,9 +54,15 @@ def combo_group_type(combo: Tuple[int, int, int]) -> str:
 
 
 def is_tractor(combo: Tuple[int, int, int]) -> bool:
-    """拖拉机（顺子）：升序或降序连续三码（如 123、321、789、987）。"""
+    """定位拖拉机（顺序连续三码，不含 890/098/901/109，共 16 注：012..789 与 210..987）。"""
     a, b, c = combo
     return (b - a == 1 and c - b == 1) or (a - b == 1 and b - c == 1)
+
+
+def is_group_straight(combo: Tuple[int, int, int]) -> bool:
+    """组选顺子（不限位置，排序后为连续三码如 132/213，不含 890/901，共 48 注直选 / 8 注组六）。"""
+    x, y, z = sorted(combo)
+    return (y - x == 1) and (z - y == 1)
 
 
 def is_all_same_road(combo: Tuple[int, int, int]) -> bool:
@@ -111,10 +117,29 @@ def classify_combo(combo: Tuple[int, int, int]) -> Dict[str, object]:
         "edge_ratio": f"{edge_cnt}:{3 - edge_cnt}",
         "road_pattern": "".join(str(digit_road012(d)) for d in combo),
         "is_tractor": is_tractor(combo),
+        "is_group_straight": is_group_straight(combo),
         "is_all_same_road": is_all_same_road(combo),
         "is_main_corridor": is_main_corridor_sum(s),
         "is_extreme_sum": is_extreme_sum(s),
         "is_golden_span": is_golden_span(sp),
+    }
+
+
+def dedupe_to_group_combos(combos: List[Tuple[int, int, int]]) -> Dict[str, object]:
+    """将直选组合列表去重折叠为组六 / 组三 / 豹子注数与成本。"""
+    zu6 = sorted({"".join(str(x) for x in sorted(c)) for c in combos if combo_group_type(c) == "组六"})
+    zu3 = sorted({"".join(str(x) for x in sorted(c)) for c in combos if combo_group_type(c) == "组三"})
+    leopard = sorted({"".join(str(x) for x in sorted(c)) for c in combos if combo_group_type(c) == "豹子"})
+    group_tickets = len(zu6) + len(zu3)
+    return {
+        "zu6": zu6,
+        "zu3": zu3,
+        "leopard": leopard,
+        "zu6_count": len(zu6),
+        "zu3_count": len(zu3),
+        "leopard_count": len(leopard),
+        "group_tickets": group_tickets,
+        "group_cost_rmb": group_tickets * 2,
     }
 
 
@@ -131,7 +156,9 @@ def filter_combos(
     odd_count_allowed: Optional[Tuple[int, ...]] = None,
     prime_count_allowed: Optional[Tuple[int, ...]] = None,
     edge_count_allowed: Optional[Tuple[int, ...]] = None,
+    road_unique_allowed: Optional[Tuple[int, ...]] = None,
     exclude_tractor: bool = False,
+    exclude_group_straight: bool = False,
     exclude_all_same_road: bool = False,
 ) -> List[Tuple[int, int, int]]:
     """按圈内全维度条件过滤全量 1,000 注组合，返回满足条件的直选注集合。"""
@@ -165,7 +192,12 @@ def filter_combos(
         if edge_count_allowed is not None:
             if sum(1 for d in combo if d in EDGE_DIGITS) not in edge_count_allowed:
                 continue
+        if road_unique_allowed is not None:
+            if len({d % 3 for d in combo}) not in road_unique_allowed:
+                continue
         if exclude_tractor and is_tractor(combo):
+            continue
+        if exclude_group_straight and is_group_straight(combo):
             continue
         if exclude_all_same_road and is_all_same_road(combo):
             continue

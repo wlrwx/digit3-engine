@@ -1,9 +1,27 @@
-name: Daily Forecast & Settlement
+name: Daily Forecast, Settlement & Pages Deploy
 
 on:
   schedule:
-    - cron: "0 14 * * *" # 北京时间每日 22:00（排3/3D 开奖后消费仓库快照更新）
+    - cron: "0 14 * * *" # 北京时间每日 22:00（排3/3D 开奖后尝试双源同步并更新快照）
   workflow_dispatch:
+    inputs:
+      replace_demo:
+        description: "如当前仍是演示快照，拉取到官方真值后自动替换为真值"
+        type: boolean
+        default: true
+      allow_single_source:
+        description: "若辅源超时不可达，允许降级单源并在 source_type 中如实标注"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "daily-forecast-and-pages"
+  cancel-in-progress: false
 
 jobs:
   run-digit3-engine:
@@ -11,25 +29,67 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
+      - name: Sync latest official draws (non-fatal on upstream block)
+        run: |
+          FLAGS="--lottery all --mode daily"
+          if [ "${{ inputs.replace_demo }}" != "false" ]; then
+            FLAGS="$FLAGS --replace-demo"
+          fi
+          if [ "${{ inputs.allow_single_source }}" != "false" ]; then
+            FLAGS="$FLAGS --allow-single-source"
+          fi
+          python -m scripts.sync_draws $FLAGS || echo "::warning::Official draw sync failed or blocked from runner; continuing with committed snapshots."
+
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
 
-      - name: Run daily stats, experiments and shadow settlement
+      - name: Run daily stats, locked settlement, backtest and site build
         run: python -m engine.main --lottery all
 
-      - name: Run integrity selfcheck
+      - name: Run integrity & risk selfcheck
         run: python -m engine.selfcheck --fail-on-critical
 
-      - name: Commit updated snapshots and web report
+      - name: Commit and push updated snapshots and web report
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/ web/
-          git diff --staged --quiet || git commit -m "daily: forecast & settle $(date -u +%Y-%m-%d)"
-          git push
+          if ! git diff --staged --quiet; then
+            git commit -m "daily: forecast & settle $(date -u +%Y-%m-%d)"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          else
+            echo "No snapshot or report changes to commit."
+          fi
+
+  deploy-pages:
+    needs: run-digit3-engine
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout latest main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload web artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "web"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

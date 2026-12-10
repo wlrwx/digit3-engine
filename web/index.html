@@ -25,7 +25,7 @@
       color: var(--text);
       line-height: 1.55;
     }
-    .container { max-width: 1260px; margin: 0 auto; padding: 20px; }
+    .container { max-width: 1280px; margin: 0 auto; padding: 20px; }
     .topbar {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
       gap: 12px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px;
@@ -33,15 +33,25 @@
     }
     .brand h1 { margin: 0; font-size: 20px; }
     .brand p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
-    .switcher { display: flex; gap: 8px; }
+    .switcher { display: flex; gap: 8px; flex-wrap: wrap; }
     .btn {
-      padding: 8px 16px; border-radius: 8px; border: 1px solid var(--border);
-      background: var(--card-2); color: var(--text); cursor: pointer; font-weight: 600; font-size: 14px;
+      padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--card-2); color: var(--text); cursor: pointer; font-weight: 600; font-size: 13px;
     }
+    .btn:hover { border-color: var(--accent); }
     .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.sm { padding: 5px 10px; font-size: 12px; }
     .banner {
       background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.4);
-      color: #fde68a; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 16px;
+      color: #fde68a; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;
+    }
+    .guard-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 12px 16px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;
+      background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .guard-bar.blocked {
+      background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.55);
     }
     .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
     .tab-btn {
@@ -56,15 +66,20 @@
     .card {
       background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px;
     }
-    .card h2 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card h2 {
+      margin: 0 0 10px; font-size: 16px; display: flex; flex-wrap: wrap;
+      justify-content: space-between; align-items: center; gap: 8px;
+    }
     .tag {
       font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap;
       background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
     }
     .tag.LOW, .tag.OK { color: #86efac; border-color: rgba(34,197,94,0.4); }
     .tag.MEDIUM { color: #93c5fd; border-color: rgba(79,140,255,0.4); }
-    .tag.HIGH, .tag.REJECTED_NO_EDGE, .tag.HIGH_RISK_REJECTED { color: #fca5a5; border-color: rgba(239,68,68,0.5); }
-    .tag.ACCUMULATING { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+    .tag.HIGH, .tag.REJECTED_NO_EDGE, .tag.HIGH_RISK_REJECTED, .tag.CIRCUIT_BREAKER_TRIGGERED {
+      color: #fca5a5; border-color: rgba(239,68,68,0.5);
+    }
+    .tag.ACCUMULATING, .tag.WARN { color: #fde68a; border-color: rgba(245,158,11,0.5); }
     .muted { color: var(--muted); font-size: 13px; }
     .kpi-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; margin-bottom: 10px; }
     .kpi { background: var(--card-2); padding: 10px 14px; border-radius: 8px; flex: 1; min-width: 120px; }
@@ -81,12 +96,24 @@
     th { color: var(--muted); font-weight: 600; white-space: nowrap; }
     .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
     label.ctrl { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
-    .check-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 12px; font-size: 13px; color: var(--muted); }
+    .check-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 8px 0 12px; font-size: 13px; color: var(--muted); }
     .check-row label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
     input, select {
       background: var(--card-2); color: var(--text); border: 1px solid var(--border);
       border-radius: 6px; padding: 6px 8px; font-size: 13px;
     }
+    .chart-box {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 12px; overflow-x: auto;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; }
+    .heat-cell {
+      display: inline-block; padding: 2px 7px; border-radius: 5px; font-family: ui-monospace, monospace; font-size: 12px;
+    }
+    .heat-hot { background: rgba(79,140,255,0.22); color: #bfdbfe; }
+    .heat-cold { background: rgba(239,68,68,0.22); color: #fca5a5; }
     footer {
       margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border);
       font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
@@ -111,11 +138,16 @@
       免责声明：仅用于概率统计研究与虚拟记账验证，不构成任何投注建议，不承诺任何准确率或收益。
     </div>
 
+    <div class="guard-bar" id="budget-guard-bar">
+      <span id="guard-summary">正在检查风控预算锁...</span>
+      <span class="tag OK" id="guard-badge">风控检查中</span>
+    </div>
+
     <div class="nav-tabs">
       <button class="tab-btn active" onclick="switchTab('forecast', this)">1. 下期预测与五大玩法推荐</button>
-      <button class="tab-btn" onclick="switchTab('backtest', this)">2. 后续10期滚动回测与调优</button>
+      <button class="tab-btn" onclick="switchTab('backtest', this)">2. 多窗口滚动回测与调优</button>
       <button class="tab-btn" onclick="switchTab('workbench', this)">3. 全维度缩水筛选工作台</button>
-      <button class="tab-btn" onclick="switchTab('history', this)">4. 历史开奖、遗漏与冻结实验</button>
+      <button class="tab-btn" onclick="switchTab('history', this)">4. 历史开奖、定位遗漏与冻结实验</button>
     </div>
 
     <!-- TAB 1: 下期预测与五大玩法推荐 -->
@@ -127,6 +159,7 @@
           <span id="forecast-title">下期预测结果与五大玩法推荐号码</span>
           <span class="tag OK" id="forecast-lock-tag">SHA-256 已锁盘</span>
         </h2>
+        <p class="muted" id="budget-allocation-note" style="margin:0 0 8px;"></p>
         <div class="kpi-row" id="forecast-overview-kpis"></div>
         <div class="grid-2" id="plays-cards-container" style="margin-top:12px; margin-bottom:0;"></div>
       </div>
@@ -144,13 +177,22 @@
       </div>
     </div>
 
-    <!-- TAB 2: 后续10期滚动回测与效果对比 -->
+    <!-- TAB 2: 多窗口滚动回测与效果对比 -->
     <div id="tab-backtest" class="section">
       <div class="card">
         <h2>
           <span id="wf-summary-title">多期逐日滚动回测汇总（策略 vs 随机机选基准）</span>
-          <span class="tag MEDIUM">严格无未来函数</span>
+          <span style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button class="btn sm active" id="wf-win-10" onclick="switchWfWindow('10')">近 10 期</button>
+            <button class="btn sm" id="wf-win-30" onclick="switchWfWindow('30')">近 30 期</button>
+            <button class="btn sm" id="wf-win-100" onclick="switchWfWindow('100')">近 100 期</button>
+            <span class="tag MEDIUM">严格无未来函数</span>
+          </span>
         </h2>
+        <div class="chart-box">
+          <div class="legend" id="wf-chart-legend"></div>
+          <div id="wf-chart-svg"></div>
+        </div>
         <div style="overflow-x:auto;">
           <table>
             <thead>
@@ -175,7 +217,10 @@
       </div>
 
       <div class="card">
-        <h2><span>逐日预测推荐 vs 实际开奖明细</span><span class="tag">最近 10 期</span></h2>
+        <h2>
+          <span>逐日预测推荐 vs 实际开奖明细</span>
+          <span class="tag" id="wf-daily-tag">最近 10 期</span>
+        </h2>
         <div style="overflow-x:auto;">
           <table>
             <thead>
@@ -193,8 +238,20 @@
     <!-- TAB 3: 全维度缩水筛选工作台 -->
     <div id="tab-workbench" class="section">
       <div class="card">
-        <h2><span>全维度缩水筛选器（实时预览具体号码）</span><span class="tag">预算上限 20 元</span></h2>
+        <h2>
+          <span>全维度缩水筛选器（实时预览具体号码）</span>
+          <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <button class="btn sm" id="btn-copy-filter" onclick="copyFilteredNumbers()">一键复制号码</button>
+            <span class="tag">预算上限 20 元</span>
+          </span>
+        </h2>
         <div class="controls">
+          <label class="ctrl">投注口径
+            <select id="f-bet-mode" onchange="recalcFilter()">
+              <option value="direct">直选单式（按位置）</option>
+              <option value="group">组选去重（组六/组三折叠）</option>
+            </select>
+          </label>
           <label class="ctrl">和值下限 (0-27)
             <input type="number" id="f-sum-min" min="0" max="27" value="12" oninput="recalcFilter()" />
           </label>
@@ -240,39 +297,69 @@
             <select id="f-prime" onchange="recalcFilter()">
               <option value="ALL">不限</option>
               <option value="1,2">均衡（1:2 或 2:1）</option>
+              <option value="2">2质1合</option>
+              <option value="1">1质2合</option>
+            </select>
+          </label>
+          <label class="ctrl">边中比（边=89012）
+            <select id="f-edge" onchange="recalcFilter()">
+              <option value="ALL">不限</option>
+              <option value="1,2">均衡（1:2 或 2:1）</option>
+              <option value="2">2边1中</option>
+              <option value="1">1边2中</option>
+            </select>
+          </label>
+          <label class="ctrl">012 路结构
+            <select id="f-road" onchange="recalcFilter()">
+              <option value="ALL">不限</option>
+              <option value="3">012三路全含</option>
+              <option value="2">仅含两路（2+1）</option>
             </select>
           </label>
         </div>
         <div class="check-row">
-          <label><input type="checkbox" id="f-ex-tractor" checked onchange="recalcFilter()" /> 排除拖拉机（顺子）</label>
+          <label><input type="checkbox" id="f-ex-tractor" checked onchange="recalcFilter()" /> 排除定位拖拉机（16注，如 123）</label>
+          <label><input type="checkbox" id="f-ex-gstraight" onchange="recalcFilter()" /> 排除组选顺子（48注，如 132）</label>
           <label><input type="checkbox" id="f-ex-road" checked onchange="recalcFilter()" /> 排除全同路（012路全同）</label>
           <label><input type="checkbox" id="f-ex-extsum" onchange="recalcFilter()" /> 杀极端和值（0-8 / 19-27）</label>
+          <label><input type="checkbox" id="f-budget-trim" onchange="recalcFilter()" /> 按位置权重截断至 20 元预算内（≤10注）</label>
         </div>
         <div class="kpi-row" id="filter-kpis"></div>
-        <p class="muted" id="filter-preview-label" style="margin:6px 0 4px;">满足条件的直选号码预览（最多展示前 40 注）：</p>
+        <p class="muted" id="filter-preview-label" style="margin:6px 0 4px;">满足条件的号码预览：</p>
         <div class="chips" id="filter-preview-chips"></div>
       </div>
 
       <div class="card">
-        <h2><span>彩民圈常见包号手法速算表</span><span class="tag">理论返奖率约 52%-53%</span></h2>
+        <h2>
+          <span>彩民圈常见包号手法速算表</span>
+          <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; gap:6px; cursor:pointer;">
+            <input type="checkbox" id="promo-mode-toggle" onchange="renderTemplates()" />
+            模拟官方派奖加奖试算（直选+100 / 组三+40 / 组六+20）
+          </label>
+        </h2>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>手法名称</th><th>注数</th><th>金额</th><th>理论命中率</th><th>单次奖金</th><th>说明</th></tr></thead>
+            <thead><tr><th>手法名称</th><th>注数</th><th>金额</th><th>理论命中率</th><th>单次奖金</th><th>理论返奖率</th><th>说明</th></tr></thead>
             <tbody id="templates-tbody"></tbody>
           </table>
         </div>
       </div>
     </div>
 
-    <!-- TAB 4: 历史开奖、遗漏与冻结实验 -->
+    <!-- TAB 4: 历史开奖、定位遗漏与冻结实验 -->
     <div id="tab-history" class="section">
+      <div class="card">
+        <h2><span>百位 / 十位 / 个位 100 期冷热与遗漏监控（数学先验：每位 10% / 理论间隔 10 期）</span><span class="tag MEDIUM">客观统计</span></h2>
+        <div class="grid-3" id="pos-stats-container" style="margin-bottom:0;"></div>
+      </div>
+
       <div class="grid-2">
         <div class="card">
           <h2><span>最近 20 期历史开奖记录</span><span class="tag" id="source-tag">快照</span></h2>
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>大小/单双/012路</th></tr>
+                <tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>大小/单双/边中/012路</th></tr>
               </thead>
               <tbody id="draws-tbody"></tbody>
             </table>
@@ -291,7 +378,7 @@
       </div>
 
       <div class="card">
-        <h2><span>冻结实验与压力测试账本（先冻结判据，不改标准）</span><span class="tag">样本外对照</span></h2>
+        <h2><span>冻结实验与压力测试账本（精确二项检验 · 先冻结判据不改标准）</span><span class="tag">样本外对照</span></h2>
         <div style="overflow-x:auto;">
           <table>
             <thead><tr><th>编号</th><th>实验名称</th><th>累积期数</th><th>策略结果</th><th>随机基准</th><th>裁决</th><th>说明</th></tr></thead>
@@ -301,11 +388,14 @@
       </div>
 
       <div class="card">
-        <h2><span>Shadow 虚拟结算账本（历史对照）</span><span class="tag">只追加账本</span></h2>
+        <h2>
+          <span>可审计结算账本（真实 SHA-256 锁盘 + 固定基线对照）</span>
+          <span class="tag" id="ledger-lock-count-tag">只追加账本</span>
+        </h2>
         <div class="kpi-row" id="shadow-kpis"></div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>期号</th><th>开奖号</th><th>影子策略</th><th>注数/成本</th><th>命中/奖金</th><th>策略净盈亏</th><th>随机对照净盈亏</th></tr></thead>
+            <thead><tr><th>期号</th><th>开奖号</th><th>策略名称</th><th>注数/成本</th><th>命中/奖金</th><th>策略净盈亏</th><th>随机对照</th><th>锁盘指纹</th></tr></thead>
             <tbody id="ledger-tbody"></tbody>
           </table>
         </div>
@@ -320,15 +410,28 @@
 
   <script>
     const PRIME_SET = new Set([1, 2, 3, 5, 7]);
+    const EDGE_SET = new Set([8, 9, 0, 1, 2]);
     let APP_DATA = null;
     let CURRENT_LOTTERY = 'pl3';
+    let CURRENT_WF_WINDOW = '10';
+    let LAST_FILTERED_NUMBERS = [];
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
 
     async function init() {
       try {
         const resp = await fetch('./data/latest.json');
         APP_DATA = await resp.json();
         document.getElementById('disclaimer-banner').textContent = APP_DATA.disclaimer;
-        document.getElementById('footer-build').textContent = '构建时间（北京时间）：' + APP_DATA.generated_at_beijing;
+        const ver = APP_DATA.version ? `v${APP_DATA.version} · ` : '';
+        document.getElementById('footer-build').textContent = `${ver}构建时间（北京时间）：${APP_DATA.generated_at_beijing}`;
         render();
         recalcFilter();
       } catch (err) {
@@ -351,32 +454,250 @@
       recalcFilter();
     }
 
+    function switchWfWindow(winKey) {
+      CURRENT_WF_WINDOW = winKey;
+      ['10', '30', '100'].forEach(k => {
+        const el = document.getElementById('wf-win-' + k);
+        if (el) el.classList.toggle('active', k === winKey);
+      });
+      renderWalkForward();
+    }
+
+    function renderBudgetGuard(b) {
+      const g = b.budget_guard;
+      const bar = document.getElementById('budget-guard-bar');
+      const badge = document.getElementById('guard-badge');
+      const summary = document.getElementById('guard-summary');
+      bar.classList.toggle('blocked', !g.allowed);
+      badge.className = 'tag ' + (g.allowed ? 'OK' : 'CIRCUIT_BREAKER_TRIGGERED');
+      badge.textContent = g.allowed ? '风控放行 OK' : '触发风控熔断';
+
+      const baseInfo = `单期上限 ${g.budget_cap_rmb} 元 · 本月(${escapeHtml(g.target_month)})主力参考亏损 ${g.month_loss_rmb} / ${g.monthly_stop_loss_rmb} 元 · 连黑 ${g.consecutive_misses} / ${g.circuit_breaker_threshold} 期 · 严禁倍投`;
+      if (g.allowed) {
+        summary.innerHTML = `<strong>预算与熔断状态：</strong>${baseInfo}`;
+      } else {
+        const reasons = (g.reasons || []).map(escapeHtml).join('；');
+        summary.innerHTML = `<strong>风控熔断提示：</strong>${baseInfo}<br><span style="color:#fca5a5;">拦截原因：${reasons}</span>`;
+      }
+    }
+
+    function renderWalkForward() {
+      if (!APP_DATA) return;
+      const b = APP_DATA.lotteries[CURRENT_LOTTERY];
+      const windows = b.walk_forward_windows || { '10': b.walk_forward_backtest };
+      const wf = windows[CURRENT_WF_WINDOW] || b.walk_forward_backtest;
+      const playOrder = ['zhixuan', 'hezhi', 'dantuo', 'zu3', 'zu6'];
+
+      document.getElementById('wf-summary-title').textContent =
+        `后续 ${wf.eval_days} 期逐日滚动回测汇总（${wf.issue_range}）`;
+      document.getElementById('wf-daily-tag').textContent =
+        wf.daily_records_truncated ? `展示最近 ${wf.daily_records.length} 期（共 ${wf.eval_days} 期）` : `共 ${wf.eval_days} 期`;
+
+      renderEquityChart(wf);
+
+      document.getElementById('wf-summary-tbody').innerHTML = playOrder.map(pid => {
+        const s = wf.play_summaries[pid];
+        return `
+          <tr>
+            <td>${escapeHtml(s.name)}</td>
+            <td>${s.days} 期</td>
+            <td>${s.hits} 次</td>
+            <td>${(s.hit_rate * 100).toFixed(1)}% / ${(s.theoretical_hit_prob * 100).toFixed(2)}%</td>
+            <td>${s.total_cost_rmb} 元</td>
+            <td>${s.total_payout_rmb} 元</td>
+            <td>${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</td>
+            <td>${s.random_expected_net_rmb >= 0 ? '+' : ''}${s.random_expected_net_rmb} 元 (${(s.random_expected_roi * 100).toFixed(1)}%)</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('wf-tuning-tbody').innerHTML = wf.tuning_suggestions.map(t => `
+        <tr>
+          <td><strong>${escapeHtml(t.area)}</strong></td>
+          <td><code>${escapeHtml(t.current_value)}</code></td>
+          <td>${escapeHtml(t.recommended_action)}</td>
+          <td class="muted">${escapeHtml(t.reason)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('wf-daily-tbody').innerHTML = wf.daily_records.map(d => {
+        const cell = (pid) => {
+          const p = d.plays[pid];
+          return p.hit
+            ? `<span class="chip hit">中 +${p.net_rmb}元</span>`
+            : `<span class="muted">未中 (${p.net_rmb}元)</span>`;
+        };
+        return `
+          <tr>
+            <td>${escapeHtml(d.issue)}<br><span class="muted">${escapeHtml(d.draw_date)}</span></td>
+            <td><code>${escapeHtml(d.actual_code)}</code></td>
+            <td>和${d.actual_sum} / 跨${d.actual_span} / ${escapeHtml(d.actual_group_type)}</td>
+            <td>${cell('zhixuan')}</td>
+            <td>${cell('hezhi')}</td>
+            <td>${cell('dantuo')}</td>
+            <td>${cell('zu3')}</td>
+            <td>${cell('zu6')}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderEquityChart(wf) {
+      const curve = wf.equity_curve || [];
+      const legendEl = document.getElementById('wf-chart-legend');
+      const svgEl = document.getElementById('wf-chart-svg');
+      if (curve.length < 2) {
+        legendEl.innerHTML = '';
+        svgEl.innerHTML = '<span class="muted">样本点不足，暂不绘制曲线。</span>';
+        return;
+      }
+
+      const series = [
+        { key: 'zu6', label: '组六(10注)', color: '#4f8cff', dashed: false },
+        { key: 'dantuo', label: '胆拖(8注)', color: '#22c55e', dashed: false },
+        { key: 'hezhi', label: '和值包点', color: '#f59e0b', dashed: false },
+        { key: 'zhixuan', label: '直选(5注)', color: '#a855f7', dashed: false },
+        { key: 'zu3', label: '组三(5注)', color: '#ef4444', dashed: false },
+        { key: 'rand_zu6', label: '随机理论期望(组六10注)', color: '#94a3b8', dashed: true },
+      ];
+
+      legendEl.innerHTML = series.map(s =>
+        `<span><i class="dot" style="background:${s.color};"></i>${escapeHtml(s.label)}</span>`
+      ).join('');
+
+      let minY = 0;
+      let maxY = 0;
+      const getVal = (pt, key) => key === 'rand_zu6' ? pt.cum_random_expected.zu6 : pt.cum_net[key];
+      curve.forEach(pt => {
+        series.forEach(s => {
+          const v = getVal(pt, s.key);
+          if (v < minY) minY = v;
+          if (v > maxY) maxY = v;
+        });
+      });
+      const padY = Math.max(20, (maxY - minY) * 0.12);
+      minY -= padY;
+      maxY += padY;
+
+      const W = 760, H = 200, left = 54, right = 18, top = 14, bottom = 26;
+      const plotW = W - left - right;
+      const plotH = H - top - bottom;
+      const xOf = (idx) => left + (idx / (curve.length - 1)) * plotW;
+      const yOf = (val) => top + ((maxY - val) / (maxY - minY || 1)) * plotH;
+      const zeroY = yOf(0);
+
+      const paths = series.map(s => {
+        const pts = curve.map((pt, i) => `${xOf(i).toFixed(1)},${yOf(getVal(pt, s.key)).toFixed(1)}`).join(' ');
+        const dash = s.dashed ? 'stroke-dasharray="5,4"' : '';
+        return `<polyline fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.6 : 2}" ${dash} points="${pts}" />`;
+      }).join('');
+
+      svgEl.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-height:220px; display:block;">
+          <line x1="${left}" y1="${zeroY.toFixed(1)}" x2="${W - right}" y2="${zeroY.toFixed(1)}" stroke="#3b4d82" stroke-width="1" stroke-dasharray="3,3" />
+          <text x="${left - 6}" y="${(top + 8).toFixed(1)}" fill="#93a4d4" font-size="11" text-anchor="end">${Math.round(maxY)}元</text>
+          <text x="${left - 6}" y="${(zeroY + 4).toFixed(1)}" fill="#93a4d4" font-size="11" text-anchor="end">0元</text>
+          <text x="${left - 6}" y="${(H - bottom).toFixed(1)}" fill="#93a4d4" font-size="11" text-anchor="end">${Math.round(minY)}元</text>
+          <text x="${left}" y="${H - 6}" fill="#93a4d4" font-size="11" text-anchor="start">${escapeHtml(curve[0].issue)}</text>
+          <text x="${W - right}" y="${H - 6}" fill="#93a4d4" font-size="11" text-anchor="end">${escapeHtml(curve[curve.length - 1].issue)}</text>
+          ${paths}
+        </svg>
+      `;
+    }
+
+    function renderTemplates() {
+      if (!APP_DATA) return;
+      const b = APP_DATA.lotteries[CURRENT_LOTTERY];
+      const promoOn = document.getElementById('promo-mode-toggle').checked;
+      document.getElementById('templates-tbody').innerHTML = b.play_templates.map(t => {
+        let prize = t.single_hit_prize_rmb;
+        let er = t.expected_return_rate;
+        if (promoOn) {
+          if (t.play_type === 'zhixuan') prize += 100;
+          else if (t.play_type === 'zu3') prize += 40;
+          else if (t.play_type === 'zu6') prize += 20;
+          else if (t.play_type === 'mix') prize += 20;
+          er = (t.theoretical_hit_prob * prize) / t.cost_rmb;
+        }
+        return `
+          <tr>
+            <td>${escapeHtml(t.name)}</td>
+            <td>${t.tickets_count}</td>
+            <td>${t.cost_rmb} 元</td>
+            <td>${(t.theoretical_hit_prob * 100).toFixed(1)}%</td>
+            <td>${prize} 元${promoOn ? ' <span class="tag ACCUMULATING">派奖试算</span>' : ''}</td>
+            <td>${(er * 100).toFixed(1)}%</td>
+            <td class="muted">${escapeHtml(t.note)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPositionStats(b) {
+      const ps = b.position_stats_100 || {};
+      const positions = ['百位', '十位', '个位'];
+      document.getElementById('pos-stats-container').innerHTML = positions.map(pos => {
+        const rows = ps[pos] || [];
+        return `
+          <div class="card" style="background:var(--card-2); margin-bottom:0; padding:12px;">
+            <h2 style="font-size:14px; margin-bottom:8px;"><span>${pos}（近100期频次与全量遗漏）</span></h2>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead><tr><th>数字</th><th>近100期</th><th>当前遗漏</th><th>最大遗漏</th><th>倍率</th></tr></thead>
+                <tbody>
+                  ${rows.map(r => {
+                    const cls = r.interval_ratio >= 2.0 ? 'heat-cold' : (r.freq >= 13 ? 'heat-hot' : '');
+                    return `
+                      <tr>
+                        <td><strong>${r.digit}</strong></td>
+                        <td>${r.freq} 次 (${(r.window_rate * 100).toFixed(0)}%)</td>
+                        <td><span class="heat-cell ${cls}">${r.current_missing} 期</span></td>
+                        <td class="muted">${r.max_missing} 期</td>
+                        <td class="muted">${r.interval_ratio}x</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function render() {
       if (!APP_DATA) return;
       const b = APP_DATA.lotteries[CURRENT_LOTTERY];
       const cfg = b.config;
       const fc = b.next_forecast;
-      const wf = b.walk_forward_backtest;
 
       document.getElementById('subtitle').textContent =
         `${cfg.name}（${cfg.issuer}）· 已累积 ${b.sample_count} 期 · 倍投上限 ${cfg.max_multiplier} 倍 · 多期上限 ${cfg.max_multi_issue} 期`;
-      document.getElementById('source-tag').textContent = b.data_source_type === 'official' ? '官方真值快照' : '演示基准快照';
+
+      const isOfficial = Boolean(b.is_official_data) || String(b.data_source_type || '').startsWith('official');
+      const srcTag = document.getElementById('source-tag');
+      srcTag.textContent = isOfficial ? `官方真值快照 (${b.data_source_type})` : '演示基准快照 (demo_snapshot)';
+      srcTag.className = 'tag ' + (isOfficial ? 'OK' : 'WARN');
+
       document.getElementById('th-trial').style.display = cfg.has_trial_code ? '' : 'none';
       document.getElementById('footer-lock').textContent =
-        `下一期锁盘（${b.locked_snapshot.target_issue}）SHA-256：${b.locked_snapshot.sha256.slice(0, 16)}...`;
+        `下一期锁盘（${b.locked_snapshot.target_issue}）SHA-256：${b.locked_snapshot.sha256.slice(0, 16)}... · 累计锁盘 ${b.locked_snapshots_count || 1} 期`;
+
+      renderBudgetGuard(b);
 
       // Radars
       document.getElementById('radars-container').innerHTML = b.radars.map(r => `
         <div class="card" style="margin-bottom:0;">
-          <h2><span>${r.title}</span><span class="tag ${r.risk_level}">${r.tag}</span></h2>
-          <p style="margin:6px 0;">${r.summary}</p>
-          <p class="muted" style="margin:0;">${r.note}</p>
+          <h2><span>${escapeHtml(r.title)}</span><span class="tag ${escapeHtml(r.risk_level)}">${escapeHtml(r.tag)}</span></h2>
+          <p style="margin:6px 0;">${escapeHtml(r.summary)}</p>
+          <p class="muted" style="margin:0;">${escapeHtml(r.note)}</p>
         </div>
       `).join('');
 
       // Forecast overview & 5 plays
       document.getElementById('forecast-title').textContent =
         `第 ${fc.target_issue} 期预测结果与五大玩法推荐号码（基于前 ${fc.history_issues_used} 期）`;
+      document.getElementById('budget-allocation-note').textContent = fc.budget_allocation_note || '';
       document.getElementById('forecast-overview-kpis').innerHTML = `
         <div class="kpi"><div class="label">百位参考前3码</div><div class="val">${fc.position_top3['百位'].join(' / ')}</div></div>
         <div class="kpi"><div class="label">十位参考前3码</div><div class="val">${fc.position_top3['十位'].join(' / ')}</div></div>
@@ -388,6 +709,10 @@
       document.getElementById('plays-cards-container').innerHTML = playOrder.map(pid => {
         const p = fc.plays[pid];
         let extra = '';
+        if (p.fc3d_official_hezhi_ref) {
+          const hr = p.fc3d_official_hezhi_ref;
+          extra += `<p class="muted" style="margin:4px 0;">3D官方14档和数单注参考（和值 ${hr.target_sum}）：2元/注，命中奖金 <code>${hr.official_prize_rmb} 元</code>，理论命中率 ${(hr.theoretical_hit_prob * 100).toFixed(1)}%（返奖率 ${(hr.expected_return_rate * 100).toFixed(1)}%）。</p>`;
+        }
         if (p.dan_codes) {
           extra += `<p class="muted" style="margin:4px 0;">不定位双胆：<code>${p.dan_codes.join(', ')}</code> · 拖码：<code>${p.tuo_codes.join(', ')}</code></p>`;
         }
@@ -401,103 +726,44 @@
         return `
           <div class="card" style="background:var(--card-2); margin-bottom:0;">
             <h2>
-              <span>${p.name}</span>
+              <span>${escapeHtml(p.name)}</span>
               <span class="tag ${p.within_budget ? 'OK' : 'HIGH'}">${p.tickets_count}注 / ${p.cost_rmb}元</span>
             </h2>
-            <div class="chips">${p.numbers.map(n => `<span class="chip">${n}</span>`).join('')}</div>
+            <div class="chips">${p.numbers.map(n => `<span class="chip">${escapeHtml(n)}</span>`).join('')}</div>
             ${extra}
-            <p class="muted" style="margin:6px 0 0;">理论单期覆盖率 ${(p.theoretical_hit_prob * 100).toFixed(2)}% · 单次奖金 ${p.single_hit_prize_rmb} 元 · ${p.rationale}</p>
+            <p class="muted" style="margin:6px 0 0;">理论单期覆盖率 ${(p.theoretical_hit_prob * 100).toFixed(2)}% · 单次奖金 ${p.single_hit_prize_rmb} 元 · ${escapeHtml(p.rationale)}</p>
           </div>
         `;
       }).join('');
 
       // Coverage checklist
       document.getElementById('coverage-plays-tbody').innerHTML = b.coverage.plays.map(x => `
-        <tr><td>${x.name}</td><td><span class="tag OK">${x.status}</span></td><td class="muted">${x.detail}</td></tr>
+        <tr><td>${escapeHtml(x.name)}</td><td><span class="tag OK">${escapeHtml(x.status)}</span></td><td class="muted">${escapeHtml(x.detail)}</td></tr>
       `).join('');
       document.getElementById('coverage-filters-chips').innerHTML =
-        b.coverage.filters.map(f => `<span class="chip">${f}</span>`).join('');
+        b.coverage.filters.map(f => `<span class="chip">${escapeHtml(f)}</span>`).join('');
 
-      // Walk-forward summary
-      document.getElementById('wf-summary-title').textContent =
-        `后续 ${wf.eval_days} 期逐日滚动回测汇总（${wf.issue_range}）`;
-      document.getElementById('wf-summary-tbody').innerHTML = playOrder.map(pid => {
-        const s = wf.play_summaries[pid];
-        return `
-          <tr>
-            <td>${s.name}</td>
-            <td>${s.days} 期</td>
-            <td>${s.hits} 次</td>
-            <td>${(s.hit_rate * 100).toFixed(1)}% / ${(s.theoretical_hit_prob * 100).toFixed(2)}%</td>
-            <td>${s.total_cost_rmb} 元</td>
-            <td>${s.total_payout_rmb} 元</td>
-            <td>${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</td>
-            <td>${s.random_expected_net_rmb >= 0 ? '+' : ''}${s.random_expected_net_rmb} 元 (${(s.random_expected_roi * 100).toFixed(1)}%)</td>
-          </tr>
-        `;
-      }).join('');
-
-      // Tuning suggestions
-      document.getElementById('wf-tuning-tbody').innerHTML = wf.tuning_suggestions.map(t => `
-        <tr>
-          <td><strong>${t.area}</strong></td>
-          <td><code>${t.current_value}</code></td>
-          <td>${t.recommended_action}</td>
-          <td class="muted">${t.reason}</td>
-        </tr>
-      `).join('');
-
-      // Daily walk-forward table
-      document.getElementById('wf-daily-tbody').innerHTML = wf.daily_records.map(d => {
-        const cell = (pid) => {
-          const p = d.plays[pid];
-          return p.hit
-            ? `<span class="chip hit">中 +${p.net_rmb}元</span>`
-            : `<span class="muted">未中 (${p.net_rmb}元)</span>`;
-        };
-        return `
-          <tr>
-            <td>${d.issue}<br><span class="muted">${d.draw_date}</span></td>
-            <td><code>${d.actual_code}</code></td>
-            <td>和${d.actual_sum} / 跨${d.actual_span} / ${d.actual_group_type}</td>
-            <td>${cell('zhixuan')}</td>
-            <td>${cell('hezhi')}</td>
-            <td>${cell('dantuo')}</td>
-            <td>${cell('zu3')}</td>
-            <td>${cell('zu6')}</td>
-          </tr>
-        `;
-      }).join('');
-
-      // Templates
-      document.getElementById('templates-tbody').innerHTML = b.play_templates.map(t => `
-        <tr>
-          <td>${t.name}</td>
-          <td>${t.tickets_count}</td>
-          <td>${t.cost_rmb} 元</td>
-          <td>${(t.theoretical_hit_prob * 100).toFixed(1)}%</td>
-          <td>${t.single_hit_prize_rmb} 元</td>
-          <td class="muted">${t.note}</td>
-        </tr>
-      `).join('');
+      renderWalkForward();
+      renderTemplates();
+      renderPositionStats(b);
 
       // Draws
       document.getElementById('draws-tbody').innerHTML = b.recent_draws.map(d => `
         <tr>
-          <td>${d.issue}</td>
-          <td>${d.draw_date}</td>
-          <td><code>${d.code}</code></td>
-          ${cfg.has_trial_code ? `<td><code>${d.trial_code || '-'}</code></td>` : ''}
+          <td>${escapeHtml(d.issue)}</td>
+          <td>${escapeHtml(d.draw_date)}</td>
+          <td><code>${escapeHtml(d.code)}</code></td>
+          ${cfg.has_trial_code ? `<td><code>${escapeHtml(d.trial_code || '-')}</code></td>` : ''}
           <td>${d.sum} / ${d.span}</td>
-          <td>${d.group_type}</td>
-          <td class="muted">${d.size_ratio} · ${d.parity_ratio} · ${d.road_pattern}</td>
+          <td>${escapeHtml(d.group_type)}</td>
+          <td class="muted">${escapeHtml(d.size_ratio)} · ${escapeHtml(d.parity_ratio)} · ${escapeHtml(d.edge_ratio || '-')} · ${escapeHtml(d.road_pattern)}</td>
         </tr>
       `).join('');
 
       // Half pack missing
       document.getElementById('halfpack-tbody').innerHTML = b.half_pack_missing.map(m => `
         <tr>
-          <td>${m.pattern}</td>
+          <td>${escapeHtml(m.pattern)}</td>
           <td>${m.current_missing} 期</td>
           <td>${m.max_missing} 期</td>
           <td>${m.interval_ratio}x</td>
@@ -507,47 +773,71 @@
 
       // Experiments
       document.getElementById('experiments-tbody').innerHTML = b.experiments.map(e => {
-        const resText = e.net_roi !== undefined
-          ? `ROI ${(e.net_roi * 100).toFixed(1)}%` + (e.max_consecutive_miss !== undefined ? ` / 最大连黑 ${e.max_consecutive_miss} 期` : '')
-          : `命中率 ${(e.hit_rate * 100).toFixed(2)}% (p=${e.two_sided_p_value})`;
+        let resText = '';
+        if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
+          resText = `ROI ${(e.net_roi * 100).toFixed(1)}% / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;
+        } else if (e.first_half_rate !== undefined) {
+          resText = `命中率 ${(e.hit_rate * 100).toFixed(2)}% (精确p=${e.two_sided_p_value}) · 前/后窗 ${(e.first_half_rate * 100).toFixed(1)}%/${(e.second_half_rate * 100).toFixed(1)}%`;
+        } else {
+          resText = `命中率 ${(e.hit_rate * 100).toFixed(2)}% (精确p=${e.two_sided_p_value}) / ROI ${(e.net_roi * 100).toFixed(1)}%`;
+        }
         const baseText = e.mc_random_avg_roi !== undefined
           ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
           : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`;
         return `
           <tr>
-            <td><code>${e.id}</code></td>
-            <td>${e.name}</td>
+            <td><code>${escapeHtml(e.id)}</code></td>
+            <td>${escapeHtml(e.name)}</td>
             <td>${e.sample_issues} / ${e.min_sample_issues}</td>
             <td>${resText}</td>
             <td>${baseText}</td>
-            <td><span class="tag ${e.verdict}">${e.verdict}</span></td>
-            <td class="muted">${e.note}</td>
+            <td><span class="tag ${escapeHtml(e.verdict)}">${escapeHtml(e.verdict)}</span></td>
+            <td class="muted">${escapeHtml(e.note)}</td>
           </tr>
         `;
       }).join('');
 
-      // Shadow ledger
+      // Shadow + locked ledger
       const sh = b.shadow_summary;
+      document.getElementById('ledger-lock-count-tag').textContent =
+        `真实锁盘结算 ${sh.locked_rows_count || 0} 条 · 总账本 ${sh.rows_count} 条`;
       document.getElementById('shadow-kpis').innerHTML = `
         <div class="kpi"><div class="label">累计虚拟投入</div><div class="val">${sh.total_cost_rmb} 元</div></div>
         <div class="kpi"><div class="label">累计虚拟奖金</div><div class="val">${sh.total_payout_rmb} 元</div></div>
         <div class="kpi"><div class="label">策略净盈亏</div><div class="val">${sh.net_rmb} 元</div></div>
-        <div class="kpi"><div class="label">同等机选基准净盈亏</div><div class="val">${sh.baseline_random_net_rmb} 元</div></div>
+        <div class="kpi"><div class="label">同等概率机选基准净盈亏</div><div class="val">${sh.baseline_random_net_rmb} 元</div></div>
       `;
-      document.getElementById('ledger-tbody').innerHTML = sh.recent_ledger.map(r => `
-        <tr>
-          <td>${r.issue}</td>
-          <td><code>${r.draw_code}</code></td>
-          <td>${r.strategy_name}</td>
-          <td>${r.tickets_count} 注 / ${r.cost_rmb} 元</td>
-          <td>${r.hit === '1' ? '中奖 ' + r.payout_rmb + ' 元' : '未中'}</td>
-          <td>${r.net_rmb} 元</td>
-          <td>${r.baseline_random_net_rmb} 元</td>
-        </tr>
-      `).join('');
+      document.getElementById('ledger-tbody').innerHTML = sh.recent_ledger.map(r => {
+        const lockShort = String(r.sha256_lock || '').length > 16
+          ? String(r.sha256_lock).slice(0, 12) + '...'
+          : String(r.sha256_lock || '-');
+        return `
+          <tr>
+            <td>${escapeHtml(r.issue)}</td>
+            <td><code>${escapeHtml(r.draw_code)}</code></td>
+            <td>${escapeHtml(r.strategy_name)}</td>
+            <td>${r.tickets_count} 注 / ${r.cost_rmb} 元</td>
+            <td>${r.hit === '1' ? '中奖 ' + r.payout_rmb + ' 元' : '未中'}</td>
+            <td>${r.net_rmb} 元</td>
+            <td>${r.baseline_random_net_rmb} 元</td>
+            <td><code>${escapeHtml(lockShort)}</code></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function getDigitScores() {
+      const b = APP_DATA && APP_DATA.lotteries[CURRENT_LOTTERY];
+      const pw = b && b.next_forecast && b.next_forecast.position_weights;
+      if (pw && pw['百位'] && pw['十位'] && pw['个位']) {
+        return [pw['百位'], pw['十位'], pw['个位']];
+      }
+      const u = Array(10).fill(0.1);
+      return [u, u, u];
     }
 
     function recalcFilter() {
+      const betMode = document.getElementById('f-bet-mode').value;
       const sMin = parseInt(document.getElementById('f-sum-min').value || '0', 10);
       const sMax = parseInt(document.getElementById('f-sum-max').value || '27', 10);
       const spMin = parseInt(document.getElementById('f-span-min').value || '0', 10);
@@ -556,9 +846,13 @@
       const bigOpt = document.getElementById('f-big').value;
       const oddOpt = document.getElementById('f-odd').value;
       const primeOpt = document.getElementById('f-prime').value;
+      const edgeOpt = document.getElementById('f-edge').value;
+      const roadOpt = document.getElementById('f-road').value;
       const exTractor = document.getElementById('f-ex-tractor').checked;
+      const exGStraight = document.getElementById('f-ex-gstraight').checked;
       const exRoad = document.getElementById('f-ex-road').checked;
       const exExtSum = document.getElementById('f-ex-extsum').checked;
+      const budgetTrim = document.getElementById('f-budget-trim').checked;
 
       const parseSet = (id) => new Set(
         (document.getElementById(id).value || '')
@@ -569,8 +863,9 @@
       );
       const kills = parseSet('f-kill');
       const dans = parseSet('f-dan');
+      const [w0, w1, w2] = getDigitScores();
 
-      const matches = [];
+      const directMatches = [];
       for (let a = 0; a < 10; a++) {
         for (let b = 0; b < 10; b++) {
           for (let c = 0; c < 10; c++) {
@@ -601,27 +896,89 @@
               const pc = (PRIME_SET.has(a) ? 1 : 0) + (PRIME_SET.has(b) ? 1 : 0) + (PRIME_SET.has(c) ? 1 : 0);
               if (!primeOpt.split(',').map(Number).includes(pc)) continue;
             }
+            if (edgeOpt !== 'ALL') {
+              const ec = (EDGE_SET.has(a) ? 1 : 0) + (EDGE_SET.has(b) ? 1 : 0) + (EDGE_SET.has(c) ? 1 : 0);
+              if (!edgeOpt.split(',').map(Number).includes(ec)) continue;
+            }
+            const roadUnique = new Set([a % 3, b % 3, c % 3]).size;
+            if (roadOpt !== 'ALL' && roadUnique !== parseInt(roadOpt, 10)) continue;
             if (exTractor && ((b - a === 1 && c - b === 1) || (a - b === 1 && b - c === 1))) continue;
-            if (exRoad && (a % 3 === b % 3 && b % 3 === c % 3)) continue;
-            matches.push(`${a}${b}${c}`);
+            if (exGStraight) {
+              const srt = [a, b, c].sort((x, y) => x - y);
+              if (srt[1] - srt[0] === 1 && srt[2] - srt[1] === 1) continue;
+            }
+            if (exRoad && roadUnique === 1) continue;
+            directMatches.push({
+              code: `${a}${b}${c}`,
+              sorted: [a, b, c].sort((x, y) => x - y).join(''),
+              gt,
+              score: w0[a] * w1[b] * w2[c],
+            });
           }
         }
       }
 
-      const count = matches.length;
+      let displayItems = [];
+      let directCoverage = 0;
+      if (betMode === 'group') {
+        const groupMap = new Map();
+        for (const item of directMatches) {
+          if (item.gt === '豹子') continue;
+          const prev = groupMap.get(item.sorted);
+          const mult = item.gt === '组六' ? 6 : 3;
+          if (!prev) {
+            groupMap.set(item.sorted, { code: item.sorted, score: item.score, mult });
+          } else {
+            prev.score += item.score;
+          }
+        }
+        displayItems = Array.from(groupMap.values()).sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
+      } else {
+        displayItems = directMatches
+          .map(x => ({ code: x.code, score: x.score, mult: 1 }))
+          .sort((x, y) => y.score - x.score || x.code.localeCompare(y.code));
+      }
+
+      const rawCount = displayItems.length;
+      if (budgetTrim && displayItems.length > 10) {
+        displayItems = displayItems.slice(0, 10);
+      }
+
+      LAST_FILTERED_NUMBERS = displayItems.map(x => x.code);
+      const count = displayItems.length;
       const cost = count * 2;
-      const prob = (count / 1000 * 100).toFixed(1);
+      directCoverage = displayItems.reduce((acc, x) => acc + x.mult, 0);
+      const prob = (directCoverage / 1000 * 100).toFixed(2);
       const overCap = cost > 20;
+
       document.getElementById('filter-kpis').innerHTML = `
-        <div class="kpi"><div class="label">过滤后直选注数</div><div class="val">${count} 注</div></div>
+        <div class="kpi"><div class="label">${betMode === 'group' ? '组选去重注数' : '直选注数'}</div><div class="val">${count} 注${budgetTrim && rawCount > 10 ? ` (原${rawCount})` : ''}</div></div>
         <div class="kpi"><div class="label">单期所需金额</div><div class="val">${cost} 元</div></div>
-        <div class="kpi"><div class="label">理论直选覆盖率</div><div class="val">${prob}%</div></div>
+        <div class="kpi"><div class="label">理论覆盖率</div><div class="val">${prob}%</div></div>
         <div class="kpi"><div class="label">预算锁状态</div><div class="val" style="color:${overCap ? 'var(--warn)' : 'var(--good)'}">${overCap ? '超20元上限' : '在预算内'}</div></div>
       `;
       document.getElementById('filter-preview-label').textContent =
-        `满足条件的直选号码预览（共 ${count} 注，展示前 ${Math.min(count, 40)} 注）：`;
+        `满足条件的${betMode === 'group' ? '组选' : '直选'}号码预览（共 ${count} 注，按位置权重排序，展示前 ${Math.min(count, 40)} 注）：`;
       document.getElementById('filter-preview-chips').innerHTML =
-        matches.slice(0, 40).map(code => `<span class="chip">${code}</span>`).join('') || '<span class="muted">无满足条件的号码，请放宽筛选条件。</span>';
+        displayItems.slice(0, 40).map(x => `<span class="chip">${escapeHtml(x.code)}</span>`).join('') || '<span class="muted">无满足条件的号码，请放宽筛选条件。</span>';
+    }
+
+    async function copyFilteredNumbers() {
+      const btn = document.getElementById('btn-copy-filter');
+      if (!LAST_FILTERED_NUMBERS.length) {
+        btn.textContent = '无可复制号码';
+        setTimeout(() => { btn.textContent = '一键复制号码'; }, 1500);
+        return;
+      }
+      const text = LAST_FILTERED_NUMBERS.join(' ');
+      try {
+        await navigator.clipboard.writeText(text);
+        btn.textContent = `已复制 ${LAST_FILTERED_NUMBERS.length} 注`;
+      } catch (e) {
+        window.prompt('复制以下缩水号码：', text);
+        btn.textContent = '已弹出复制框';
+      }
+      setTimeout(() => { btn.textContent = '一键复制号码'; }, 1800);
     }
 
     init();

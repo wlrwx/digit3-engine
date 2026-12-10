@@ -1,23 +1,59 @@
+import shutil
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
-from engine.backtest.experiments import run_all_experiments
+from engine.backtest.experiments import (
+    _two_sided_binomial_p,
+    run_all_experiments,
+    run_exp01_trial_code,
+)
 from engine.backtest.walk_forward import run_walk_forward_backtest
+from engine.build_site import build_site
 from engine.integrity.lock_chain import lock_decision_snapshot, verify_snapshot_integrity
 from engine.prediction.morphology import (
     classify_combo,
+    dedupe_to_group_combos,
     digit_edge_mid,
     digit_prime,
     filter_combos,
+    is_group_straight,
+    is_tractor,
 )
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
-from engine.sources.draw_loader import load_draws, load_lottery_configs
-from engine.sources.fetcher import RawDrawCandidate, cross_verify_candidates
+from engine.review.ledger import (
+    CORRIDOR_ZU6_COST_RMB,
+    CORRIDOR_ZU6_TICKETS,
+    compute_monthly_budget_metrics,
+    load_ledger,
+    settle_locked_snapshots,
+    settle_shadow_strategies,
+)
+from engine.selfcheck import run_selfcheck
+from engine.sources.draw_loader import (
+    DrawRecord,
+    is_official_source,
+    load_draws,
+    load_lottery_configs,
+    normalize_issue,
+    predict_next_issue,
+)
+from engine.sources.fetcher import (
+    RawDrawCandidate,
+    append_verified_draws,
+    cross_verify_batch,
+    cross_verify_candidates,
+    parse_500_history_html,
+)
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
 from engine.strategy.play_templates import evaluate_play_template
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+
+
+def _copy_config_to_tmp(tmp_root: Path) -> None:
+    shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
 
 
 class TestDigit3Engine(unittest.TestCase):
@@ -29,8 +65,13 @@ class TestDigit3Engine(unittest.TestCase):
 
         info = classify_combo((1, 2, 3))
         self.assertTrue(info["is_tractor"])
+        self.assertTrue(info["is_group_straight"])
         self.assertEqual(info["group_type"], "组六")
         self.assertEqual(info["sum"], 6)
+
+        # 定位拖拉机 vs 组选顺子区别
+        self.assertFalse(is_tractor((1, 3, 2)))
+        self.assertTrue(is_group_straight((1, 3, 2)))
 
         corridor = filter_combos(
             sum_min=12,
@@ -41,12 +82,20 @@ class TestDigit3Engine(unittest.TestCase):
             dan_digits=(5,),
             big_count_allowed=(1, 2),
             odd_count_allowed=(1, 2),
+            edge_count_allowed=(1, 2),
+            road_unique_allowed=(2, 3),
             exclude_tractor=True,
+            exclude_group_straight=True,
             exclude_all_same_road=True,
         )
-        self.assertGreater(len(corridor), 10)
+        self.assertGreater(len(corridor), 5)
         for c in corridor:
             self.assertIn(5, c)
+            self.assertFalse(is_group_straight(c))
+
+        grouped = dedupe_to_group_combos(corridor)
+        self.assertEqual(grouped["group_tickets"], grouped["zu6_count"])
+        self.assertEqual(grouped["group_cost_rmb"], grouped["group_tickets"] * 2)
 
     def test_play_templates_math(self) -> None:
         p9 = evaluate_play_template("kill1_pack9_zu6")
@@ -61,10 +110,60 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertEqual(hp.tickets_count, 125)
         self.assertEqual(hp.cost_rmb, 250)
 
+    def test_issue_normalization_and_year_rollover(self) -> None:
+        self.assertEqual(normalize_issue("26092", "2026-04-12"), "2026092")
+        self.assertEqual(normalize_issue("2026092", "2026-04-12"), "2026092")
+        self.assertTrue(is_official_source("official_sporttery"))
+        self.assertTrue(is_official_source("official_verified"))
+        self.assertFalse(is_official_source("demo_snapshot"))
+
+        dec_draw = DrawRecord(
+            lottery="pl3", issue="2026351", draw_date="2026-12-31",
+            d1=1, d2=2, d3=3, trial_d1=None, trial_d2=None, trial_d3=None,
+            sales_rmb=100, is_promo=False, limit_note="", source_type="official_verified",
+        )
+        self.assertEqual(predict_next_issue([dec_draw], today_bj=date(2026, 12, 31)), "2026352")
+        self.assertEqual(predict_next_issue([dec_draw], today_bj=date(2027, 1, 1)), "2027001")
+
+    def test_fetcher_500_parser_and_sorted_append_and_demo_replace(self) -> None:
+        sample_html = """
+        <table>
+          <tr class="t_tr1"><td>26092</td><td>4 7 2</td><td>13</td><td>52,431,234</td><td>2026-04-12</td></tr>
+          <tr class="t_tr1"><td>2026091</td><td>0 5 9</td><td>14</td><td>48,000,000</td><td>2026-04-11</td></tr>
+        </table>
+        """
+        parsed = parse_500_history_html("pl3", sample_html)
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0].issue, "2026092")
+        self.assertEqual((parsed[0].d1, parsed[0].d2, parsed[0].d3), (4, 7, 2))
+        self.assertEqual(parsed[1].issue, "2026091")
+
+        p1 = RawDrawCandidate("pl3", "2026092", "2026-04-12", 4, 7, 2, source_name="official_sporttery")
+        p2 = RawDrawCandidate("pl3", "2026091", "2026-04-11", 0, 5, 9, source_name="official_sporttery")
+        verified, rejects = cross_verify_batch([p1, p2], parsed, require_secondary=True)
+        self.assertEqual(len(verified), 2)
+        self.assertEqual(len(rejects), 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            _copy_config_to_tmp(tmp_root)
+            # 先写入一条 demo 和一条更晚的官方期号
+            demo_cand = RawDrawCandidate("pl3", "2026001", "2026-04-01", 1, 2, 3, source_name="demo_snapshot")
+            append_verified_draws(tmp_root, "pl3", [demo_cand, verified[0]])
+            # 再补采更早期号并 replace_demo=True，校验严格升序且清除 demo
+            res = append_verified_draws(tmp_root, "pl3", [verified[1]], replace_demo=True)
+            self.assertEqual(res["removed_demo"], 1)
+            loaded = load_draws(tmp_root, "pl3")
+            self.assertEqual([r.issue for r in loaded], ["2026091", "2026092"])
+
     def test_five_play_recommendations_and_walk_forward(self) -> None:
+        cfgs = load_lottery_configs(ROOT_DIR)
         for lot in ("pl3", "fc3d"):
             draws = load_draws(ROOT_DIR, lot)
-            rec = generate_recommendations(lot, "2026251", draws, params=RecommenderParams())
+            hezhi_prizes = cfgs[lot].get("hezhi_prizes_rmb") if lot == "fc3d" else None
+            rec = generate_recommendations(
+                lot, "2026251", draws, params=RecommenderParams(), fc3d_hezhi_prizes=hezhi_prizes
+            )
             for pid in ("zhixuan", "hezhi", "dantuo", "zu3", "zu6"):
                 self.assertIn(pid, rec["plays"])
                 pobj = rec["plays"][pid]
@@ -73,15 +172,72 @@ class TestDigit3Engine(unittest.TestCase):
 
             if lot == "fc3d":
                 self.assertIsNotNone(rec["plays"]["dantuo"]["fc3d_dingwei_ref"])
+                self.assertIsNotNone(rec["plays"]["hezhi"]["fc3d_official_hezhi_ref"])
             else:
                 self.assertIsNone(rec["plays"]["dantuo"]["fc3d_dingwei_ref"])
+                self.assertIsNone(rec["plays"]["hezhi"]["fc3d_official_hezhi_ref"])
 
-            wf = run_walk_forward_backtest(lot, draws, eval_days=10)
+            wf = run_walk_forward_backtest(lot, draws, eval_days=10, fc3d_hezhi_prizes=hezhi_prizes)
             self.assertEqual(wf["eval_days"], 10)
             self.assertEqual(len(wf["daily_records"]), 10)
+            self.assertEqual(len(wf["equity_curve"]), 10)
             self.assertGreaterEqual(len(wf["tuning_suggestions"]), 4)
 
-    def test_isolation_and_budget_guards(self) -> None:
+    def test_real_locked_snapshot_settlement_and_honest_corridor_cost(self) -> None:
+        self.assertEqual(CORRIDOR_ZU6_TICKETS, 33)
+        self.assertEqual(CORRIDOR_ZU6_COST_RMB, 66)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            _copy_config_to_tmp(tmp_root)
+            draw = DrawRecord(
+                lottery="pl3", issue="2026251", draw_date="2026-12-07",
+                d1=3, d2=5, d3=7, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=30000000, is_promo=False, limit_note="", source_type="official_verified",
+            )
+            snap = lock_decision_snapshot(
+                tmp_root,
+                "pl3",
+                "2026251",
+                {
+                    "plays": {
+                        "zhixuan": {"numbers": ["357"], "tickets_count": 1, "cost_rmb": 2},
+                        "zu6": {"numbers": ["357", "124"], "tickets_count": 2, "cost_rmb": 4},
+                    }
+                },
+            )
+            res = settle_locked_snapshots(tmp_root, "pl3", [draw])
+            self.assertEqual(res["verified_snapshots"], 1)
+            self.assertEqual(res["settled_locked"], 2)
+
+            # 幂等复跑不重复记账
+            res2 = settle_locked_snapshots(tmp_root, "pl3", [draw])
+            self.assertEqual(res2["settled_locked"], 0)
+
+            rows = load_ledger(tmp_root, "pl3")
+            self.assertEqual(len(rows), 2)
+            self.assertEqual(rows[0]["sha256_lock"], snap["sha256"])
+            self.assertEqual(rows[0]["hit"], "1")
+            self.assertEqual(rows[0]["payout_rmb"], "1040")
+
+            # Shadow 基线结算校验主走廊真实成本 66 元
+            settle_shadow_strategies(tmp_root, "pl3", [draw], recent_n=5)
+            all_rows = load_ledger(tmp_root, "pl3")
+            corridor_rows = [r for r in all_rows if r["strategy_id"] == "shadow_corridor_zu6_all"]
+            self.assertEqual(len(corridor_rows), 1)
+            self.assertEqual(int(corridor_rows[0]["cost_rmb"]), 66)
+
+            metrics = compute_monthly_budget_metrics(all_rows, reference_date_str="2026-12-07")
+            self.assertEqual(metrics["reference_strategy"], "locked_zu6")
+            self.assertEqual(metrics["month_loss_rmb"], 0)
+            self.assertEqual(metrics["consecutive_misses"], 0)
+
+    def test_exact_binomial_and_isolation_and_budget_guards(self) -> None:
+        # Exact binomial p-value for 5 heads in 10 fair flips must be 1.0
+        self.assertEqual(_two_sided_binomial_p(5, 10, 0.5), 1.0)
+        # Exact binomial p-value for 10 heads in 10 fair flips is 2 / 1024 = 0.001953
+        self.assertAlmostEqual(_two_sided_binomial_p(10, 10, 0.5), 2 / 1024, places=5)
+
         cfgs = load_lottery_configs(ROOT_DIR)
         strat = load_strategy_config(ROOT_DIR)
         self.assertEqual(cfgs["pl3"]["max_multiplier"], 99)
@@ -90,13 +246,15 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertTrue(cfgs["fc3d"]["has_trial_code"])
 
         res_bad = check_budget_guard(
-            "fc3d", cost_rmb=40, multiplier=2, consecutive_misses=0,
-            month_loss_rmb=0, lottery_cfg=cfgs["fc3d"], strategy_cfg=strat,
+            "fc3d", cost_rmb=40, multiplier=2, consecutive_misses=9,
+            month_loss_rmb=220, lottery_cfg=cfgs["fc3d"], strategy_cfg=strat,
+            target_month="2026-12",
         )
         self.assertFalse(res_bad["allowed"])
-        self.assertGreaterEqual(len(res_bad["reasons"]), 2)
+        self.assertEqual(res_bad["status"], "CIRCUIT_BREAKER_TRIGGERED")
+        self.assertGreaterEqual(len(res_bad["reasons"]), 4)
 
-    def test_cross_verification_and_experiments_and_lock(self) -> None:
+    def test_cross_verification_and_experiments_and_end_to_end_site_build(self) -> None:
         p = RawDrawCandidate(lottery="pl3", issue="2026999", draw_date="2026-12-09", d1=1, d2=2, d3=3)
         s_ok = RawDrawCandidate(lottery="pl3", issue="2026999", draw_date="2026-12-09", d1=1, d2=2, d3=3)
         s_bad = RawDrawCandidate(lottery="pl3", issue="2026999", draw_date="2026-12-09", d1=1, d2=2, d3=4)
@@ -109,10 +267,28 @@ class TestDigit3Engine(unittest.TestCase):
         draws_3d = load_draws(ROOT_DIR, "fc3d")
         exps = run_all_experiments("fc3d", draws_3d, min_samples=200)
         self.assertEqual(len(exps), 3)
+        exp1 = run_exp01_trial_code(draws_3d, min_samples=200)
+        self.assertEqual(exp1["test_method"], "exact_binomial")
+        self.assertIn("split_consistent", exp1)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
-            snap = lock_decision_snapshot(tmp_root, "pl3", "2026251", [{"id": "test", "tickets": 8}])
+            _copy_config_to_tmp(tmp_root)
+            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            # 删除旧账本以验证干净端到端重建
+            for lot in ("pl3", "fc3d"):
+                lp = tmp_root / "data" / lot / "ledger.csv"
+                if lp.exists():
+                    lp.unlink()
+            for lot in ("pl3", "fc3d"):
+                draws = load_draws(tmp_root, lot)
+                settle_locked_snapshots(tmp_root, lot, draws)
+                settle_shadow_strategies(tmp_root, lot, draws, recent_n=30)
+            out_path = build_site(tmp_root)
+            self.assertTrue(out_path.exists())
+            self.assertTrue(run_selfcheck(tmp_root))
+
+            snap = lock_decision_snapshot(tmp_root, "pl3", "2026999", [{"id": "test", "tickets": 8}])
             self.assertTrue(verify_snapshot_integrity(snap))
             snap["strategies"][0]["tickets"] = 999
             self.assertFalse(verify_snapshot_integrity(snap))

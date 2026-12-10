@@ -1,6 +1,6 @@
 [project]
 name = "digit3-engine"
-version = "0.2.0"
+version = "0.3.0"
 description = "体彩排列3与福彩3D概率统计、五大玩法推荐生成、滚动回测与静态工作台"
 readme = "README.md"
 requires-python = ">=3.9"

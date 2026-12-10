@@ -1,8 +1,10 @@
 import argparse
+import json
 import sys
 from pathlib import Path
 
 from engine.integrity.lock_chain import verify_snapshot_integrity
+from engine.review.ledger import load_ledger
 from engine.sources.draw_loader import load_draws, load_lottery_configs
 from engine.strategy.budget_guard import load_strategy_config
 
@@ -36,7 +38,6 @@ def run_selfcheck(root_dir: Path) -> bool:
 
         snap_dir = root_dir / "data" / lot / "snapshots"
         if snap_dir.exists():
-            import json
             for p in snap_dir.glob("*.json"):
                 with p.open("r", encoding="utf-8") as f:
                     snap = json.load(f)
@@ -44,8 +45,15 @@ def run_selfcheck(root_dir: Path) -> bool:
                     print(f"[CRITICAL] [{lot}] 锁盘快照哈希校验失败: {p.name}")
                     ok = False
 
+        ledger_rows = load_ledger(root_dir, lot)
+        for row in ledger_rows:
+            if row.get("strategy_id") == "shadow_corridor_watch":
+                print(f"[CRITICAL] [{lot}] 检测到旧版失真口径 shadow_corridor_watch，请重建账本。")
+                ok = False
+                break
+
     if ok:
-        print("[OK] Digit3 Engine 自检全部通过（隔离性 / 预算锁 / 锁盘哈希完整）。")
+        print("[OK] Digit3 Engine 自检全部通过（隔离性 / 预算锁 / 账本口径 / 锁盘哈希完整）。")
     return ok
 
 

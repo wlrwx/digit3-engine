@@ -8,12 +8,11 @@
 
 from dataclasses import asdict, dataclass
 from itertools import combinations
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from engine.prediction.morphology import (
     ALL_COMBOS,
     combo_group_type,
-    combo_span,
     combo_sum,
     filter_combos,
 )
@@ -75,7 +74,6 @@ def _score_sums(history: List[DrawRecord], params: RecommenderParams) -> Dict[in
     n_recent = len(recent)
     scores: Dict[int, float] = {}
     for s in range(params.sum_min, params.sum_max + 1):
-        # 该和值的组合密度作为理论先验
         combo_cnt = sum(1 for c in ALL_COMBOS if combo_sum(c) == s)
         prior = combo_cnt / 1000.0
         emp = sum(1 for r in recent if combo_sum(r.digits) == s) / n_recent if n_recent > 0 else prior
@@ -104,6 +102,7 @@ def generate_recommendations(
     target_issue: str,
     history: List[DrawRecord],
     params: RecommenderParams = RecommenderParams(),
+    fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
 ) -> Dict[str, object]:
     """基于 target_issue 之前的历史数据，输出五大玩法的具体推荐号码与预算核算。"""
     pos_weights, overall_weights = _score_digits_by_position(history, params)
@@ -129,12 +128,11 @@ def generate_recommendations(
     zhixuan_picks = [f"{c[0]}{c[1]}{c[2]}" for c in zhixuan_scored[: params.zhixuan_picks]]
     zhixuan_cost = len(zhixuan_picks) * 2
 
-    # 2. 和值（Sum / 包点）：选主走廊得分最高的 1 个核心和值点，输出组选包点（精简）与直选包点信息
+    # 2. 和值（Sum / 组六精选包点 + 3D官方和数单注参考）
     sum_scores = _score_sums(history, params)
     best_sum = max(sum_scores.keys(), key=lambda s: (sum_scores[s], -abs(s - 14)))
     sum_zu6, sum_zu3 = _unique_group_combos_for_sum(best_sum)
     sum_zhixuan_cnt = sum(1 for c in ALL_COMBOS if combo_sum(c) == best_sum)
-    # 预算内精简：组选和值包点通常约 12-15 注（24-30元），此处同时给出精选前 10 注组六包点（20元）
     hezhi_group_all = sum_zu6 + sum_zu3
     hezhi_budget_picks = sorted(
         sum_zu6,
@@ -145,6 +143,18 @@ def generate_recommendations(
     )[:10]
     hezhi_cost = len(hezhi_budget_picks) * 2
 
+    fc3d_official_hezhi_ref = None
+    if lottery == "fc3d" and fc3d_hezhi_prizes and str(best_sum) in fc3d_hezhi_prizes:
+        official_prize = int(fc3d_hezhi_prizes[str(best_sum)])
+        official_prob = round(sum_zhixuan_cnt / 1000.0, 4)
+        fc3d_official_hezhi_ref = {
+            "target_sum": best_sum,
+            "ticket_cost_rmb": 2,
+            "official_prize_rmb": official_prize,
+            "theoretical_hit_prob": official_prob,
+            "expected_return_rate": round((official_prob * official_prize) / 2.0, 4),
+        }
+
     # 3. 胆拖（Dan-Tuo）：排列3用不定位 2胆全拖组六（8注/16元）；福彩3D同步提供定位胆拖参考
     dan_codes = sorted(ranked_digits[: params.dantuo_dan_count])
     tuo_codes = sorted([d for d in range(10) if d not in dan_codes])
@@ -153,7 +163,6 @@ def generate_recommendations(
         for t in tuo_codes
     ]
     dantuo_cost = len(dantuo_combos) * 2
-    # 福彩3D定位胆拖参考：百位取最高分 1 胆，十位/个位各取前 3 拖（3×3=9注/18元）
     pos0_dan = max(range(10), key=lambda d: pos_weights[0][d])
     pos1_tuo = sorted(range(10), key=lambda d: (-pos_weights[1][d], d))[:3]
     pos2_tuo = sorted(range(10), key=lambda d: (-pos_weights[2][d], d))[:3]
@@ -172,7 +181,6 @@ def generate_recommendations(
             in_corridor = 1 if (params.sum_min <= s <= params.sum_max and params.span_min <= sp <= params.span_max) else 0
             score = overall_weights[dup] * 2 + overall_weights[single] + in_corridor * 0.02
             zu3_candidates.append((score, code))
-    # 去重后排序
     seen_z3 = set()
     zu3_unique = []
     for sc, code in sorted(zu3_candidates, key=lambda x: (-x[0], x[1])):
@@ -202,10 +210,11 @@ def generate_recommendations(
         },
         "hezhi": {
             "play_id": "hezhi",
-            "name": f"和值（主走廊包点 {best_sum}）",
-            "mode": "组六精选包点（同步附直选全包参考）",
+            "name": f"和值（主走廊 {best_sum} 组六精选）",
+            "mode": "组六精选包点（非全包和值，3D另附官方和数单注口径）",
             "target_sum": best_sum,
             "numbers": hezhi_budget_picks,
+            "all_zu6_count": len(sum_zu6),
             "all_group_count": len(hezhi_group_all),
             "all_zhixuan_count": sum_zhixuan_cnt,
             "tickets_count": len(hezhi_budget_picks),
@@ -213,7 +222,11 @@ def generate_recommendations(
             "single_hit_prize_rmb": 173,
             "theoretical_hit_prob": round((len(hezhi_budget_picks) * 6) / 1000.0, 4),
             "within_budget": hezhi_cost <= params.budget_cap_rmb,
-            "rationale": f"和值 {best_sum} 位于主走廊密集区（直选共 {sum_zhixuan_cnt} 注 / 组选共 {len(hezhi_group_all)} 注），截取权重靠前的 {len(hezhi_budget_picks)} 注组六控制单期成本。",
+            "fc3d_official_hezhi_ref": fc3d_official_hezhi_ref,
+            "rationale": (
+                f"和值 {best_sum} 全量含直选 {sum_zhixuan_cnt} 注 / 组选 {len(hezhi_group_all)} 注（组六 {len(sum_zu6)} 注），"
+                f"为严控 ≤ {params.budget_cap_rmb} 元预算仅截取权重靠前的 {len(hezhi_budget_picks)} 注组六单式（不含该和值下其余组六/组三）。"
+            ),
         },
         "dantuo": {
             "play_id": "dantuo",
@@ -267,14 +280,25 @@ def generate_recommendations(
         },
     }
 
+    total_all_cost = sum(int(p["cost_rmb"]) for p in plays.values())
     return {
         "lottery": lottery,
         "target_issue": target_issue,
         "history_issues_used": len(history),
         "params": asdict(params),
+        "total_all_plays_cost_rmb": total_all_cost,
+        "budget_allocation_note": (
+            f"每项玩法各自独立控制在 {params.budget_cap_rmb} 元预算上限内，仅建议择一参考；"
+            f"五项叠加总成本 {total_all_cost} 元，切勿多玩法同时满配叠加。"
+        ),
         "digit_ranking": [
             {"digit": d, "weight": overall_weights[d]} for d in ranked_digits
         ],
+        "position_weights": {
+            "百位": pos_weights[0],
+            "十位": pos_weights[1],
+            "个位": pos_weights[2],
+        },
         "position_top3": {
             "百位": sorted(range(10), key=lambda d: (-pos_weights[0][d], d))[:3],
             "十位": sorted(range(10), key=lambda d: (-pos_weights[1][d], d))[:3],

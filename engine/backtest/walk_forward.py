@@ -3,11 +3,11 @@
 严格遵循无未来函数（Zero Look-Ahead）：
 对验证区间内的每一期 t，仅使用 draws[:t] 生成五大玩法推荐号码，
 再与第 t 期实际开奖号比对结算，并与同等成本的纯随机机选对照，
-最后输出基于实测数据的参数与策略调整建议。
+最后输出累计盈亏曲线与基于实测数据的参数/策略调整建议。
 """
 
 import random
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 from engine.prediction.morphology import combo_group_type, combo_span, combo_sum
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
@@ -39,7 +39,6 @@ def _diagnose_tuning_suggestions(
     """根据滚动回测实测表现，生成诚实、可操作的参数与策略调整建议。"""
     suggestions: List[dict] = []
 
-    # 1. 整体对比随机基准
     total_net = sum(s["net_rmb"] for s in play_summaries.values())
     total_rand_net = sum(s["random_expected_net_rmb"] for s in play_summaries.values())
     suggestions.append({
@@ -53,7 +52,6 @@ def _diagnose_tuning_suggestions(
         ),
     })
 
-    # 2. 直选与组三低频命中诊断
     zx = play_summaries["zhixuan"]
     z3 = play_summaries["zu3"]
     suggestions.append({
@@ -67,7 +65,6 @@ def _diagnose_tuning_suggestions(
         ),
     })
 
-    # 3. 和值包点与胆拖成本效率
     hz = play_summaries["hezhi"]
     dt = play_summaries["dantuo"]
     suggestions.append({
@@ -81,20 +78,19 @@ def _diagnose_tuning_suggestions(
         ),
     })
 
-    # 4. 彩种差异化策略提醒
     if lottery == "fc3d":
         suggestions.append({
             "area": "福彩3D 专有规则与试机号护栏",
             "current_value": "倍投上限 50 倍 / 试机号仅对照不加权",
             "recommended_action": "继续隔离试机号，不将其纳入权重；定位胆拖单期严控 ≤ 9 注（18元）",
-            "reason": "在 EXP-01 样本外检验未显著跑赢均匀基准前，严禁把试机号加入胆码排序，避免引入伪信号。",
+            "reason": "在 EXP-01 样本外精确检验及前后窗口一致性均通过前，严禁把试机号加入胆码排序，避免引入伪信号。",
         })
     else:
         suggestions.append({
             "area": "排列3 滑动窗口长度 (recent_window)",
             "current_value": f"{params.recent_window} 期",
             "recommended_action": "待接入 1,000+ 期真实官方历史后，对 30/60/100 期窗口做配对回放再定夺",
-            "reason": "10 期样本方差极大，不足以作为调参依据；遵循冻结判据原则，仅在 ≥ 200 期样本外显著改善时才修改窗口参数。",
+            "reason": "短期样本方差极大，不足以作为调参依据；遵循冻结判据原则，仅在 ≥ 200 期样本外显著改善时才修改窗口参数。",
         })
 
     return suggestions
@@ -105,13 +101,16 @@ def run_walk_forward_backtest(
     draws: List[DrawRecord],
     eval_days: int = 10,
     params: RecommenderParams = RecommenderParams(),
+    fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
+    max_daily_rows: int = 30,
 ) -> Dict[str, object]:
-    """对最近 eval_days 期执行严格无未来函数的逐日滚动回测与随机基线对比。"""
+    """对最近 eval_days 期执行严格无未来函数的逐日滚动回测、累计曲线与随机基线对比。"""
     if len(draws) <= eval_days + 30:
         eval_days = max(1, len(draws) - 30)
 
     start_idx = len(draws) - eval_days
     daily_records: List[dict] = []
+    equity_curve: List[dict] = []
 
     agg = {
         pid: {
@@ -124,6 +123,8 @@ def run_walk_forward_backtest(
             "theoretical_hit_prob": 0.0,
             "random_expected_payout_rmb": 0.0,
             "random_sim_hits_total": 0,
+            "cum_net": 0.0,
+            "cum_rand_exp_net": 0.0,
         }
         for pid in PLAY_ORDER
     }
@@ -131,10 +132,18 @@ def run_walk_forward_backtest(
     for idx in range(start_idx, len(draws)):
         history = draws[:idx]
         actual = draws[idx]
-        forecast = generate_recommendations(lottery, actual.issue, history, params=params)
+        forecast = generate_recommendations(
+            lottery,
+            actual.issue,
+            history,
+            params=params,
+            fc3d_hezhi_prizes=fc3d_hezhi_prizes,
+        )
         rng = random.Random(f"wf-{lottery}-{actual.issue}")
 
         day_plays = {}
+        point_cum_net = {}
+        point_cum_rand = {}
         for pid in PLAY_ORDER:
             pobj = forecast["plays"][pid]
             hit = _check_play_hit(pid, pobj, actual)
@@ -143,9 +152,10 @@ def run_walk_forward_backtest(
             payout = prize if hit else 0
             prob = float(pobj["theoretical_hit_prob"])
 
-            # 随机机选单次实现对比
             rand_hit = rng.random() < prob
             rand_payout = prize if rand_hit else 0
+            day_net = payout - cost
+            day_rand_exp = prob * prize - cost
 
             agg[pid]["name"] = pobj["name"]
             agg[pid]["days"] += 1
@@ -155,6 +165,11 @@ def run_walk_forward_backtest(
             agg[pid]["theoretical_hit_prob"] = prob
             agg[pid]["random_expected_payout_rmb"] += prob * prize
             agg[pid]["random_sim_hits_total"] += int(rand_hit)
+            agg[pid]["cum_net"] += day_net
+            agg[pid]["cum_rand_exp_net"] += day_rand_exp
+
+            point_cum_net[pid] = round(agg[pid]["cum_net"], 2)
+            point_cum_rand[pid] = round(agg[pid]["cum_rand_exp_net"], 2)
 
             day_plays[pid] = {
                 "name": pobj["name"],
@@ -163,9 +178,16 @@ def run_walk_forward_backtest(
                 "cost_rmb": cost,
                 "hit": hit,
                 "payout_rmb": payout,
-                "net_rmb": payout - cost,
+                "net_rmb": day_net,
                 "random_net_rmb": rand_payout - cost,
             }
+
+        equity_curve.append({
+            "issue": actual.issue,
+            "draw_date": actual.draw_date,
+            "cum_net": point_cum_net,
+            "cum_random_expected": point_cum_rand,
+        })
 
         daily_records.append({
             "issue": actual.issue,
@@ -203,6 +225,7 @@ def run_walk_forward_backtest(
         }
 
     suggestions = _diagnose_tuning_suggestions(lottery, play_summaries, params, eval_days)
+    recent_daily = list(reversed(daily_records))[:max_daily_rows]
 
     return {
         "lottery": lottery,
@@ -212,6 +235,8 @@ def run_walk_forward_backtest(
             if daily_records else "-"
         ),
         "play_summaries": play_summaries,
-        "daily_records": list(reversed(daily_records)),
+        "equity_curve": equity_curve,
+        "daily_records": recent_daily,
+        "daily_records_truncated": len(daily_records) > max_daily_rows,
         "tuning_suggestions": suggestions,
     }

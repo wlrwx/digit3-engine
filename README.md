@@ -1,34 +1,36 @@
 # Digit3 Engine（排列3 / 福彩3D 概率统计、五大玩法推荐与可审计回测系统）
 
-面向**体彩排列3**与**福彩3D**的概率统计、五大玩法推荐生成、全维度缩水工作台、多期滚动回测与可审计复盘系统。工程骨架与实验纪律迁移自 [Sporttery Engine](https://github.com/wlrwx/football-engine)，每日可通过 GitHub Actions 自动运行，静态页面发布到 GitHub Pages。
+面向**体彩排列3**与**福彩3D**的概率统计、五大玩法推荐生成、全维度缩水工作台、多窗口滚动回测与可审计复盘系统。工程骨架与实验纪律迁移自 [Sporttery Engine](https://github.com/wlrwx/football-engine)，支持 GitHub Actions 每日自动同步、锁盘结算并发布静态工作台到 GitHub Pages。
 
 > **免责声明**：本项目仅用于概率统计研究、彩民圈术语标准化与系统开发验证，**不构成任何购彩建议，不承诺任何命中率或收益**。排列3与福彩3D均为独立随机事件，长期数学期望为负。
 
-## 核心能力覆盖
+## 核心能力覆盖（v0.3）
 
-- **五大玩法完整纳入**：`直选（定位精选）`、`和值（主走廊包点）`、`胆拖（排3不定位2胆全拖 / 3D同步附定位胆拖）`、`组三（对子精选）`、`组六（10选5半包复式）`，均输出具体展开号码与单期预算校验。
-- **全维度缩水筛选**：支持和值（含主走廊 12–16 / 杀极端区）、跨度（3–7）、形态（组六/组三/豹子）、胆码必含、杀号剔除、大小比、单双比、质合比（圈内口径 `12357` 为质）、边中比（`89012` 为边）、012 路、排除拖拉机顺子与全同路，前端实时预览具体缩水号码。
-- **后续多期逐日滚动回测（Walk-Forward）**：严格按时间顺序用 $1 \dots t-1$ 期历史生成第 $t$ 期五大玩法推荐号，与实际开奖结果逐日比对并对照同等成本纯随机机选期望，自动输出参数与策略调整建议。
-- **双源交叉核验与只追加真值库**：`engine/sources/fetcher.py` 强制主辅源交叉核验与 Append-Only 落盘，防止脏数据污染长期样本累积。
-- **防篡改锁盘与风控熔断**：开奖前将五大玩法推荐号生成 SHA-256 锁盘快照；强制 20 元单期预算锁、200 元月度止损、禁倍投放大。
+- **五大玩法完整纳入**：`直选（定位精选）`、`和值（主走廊组六精选，3D 另附官方 14 档和数单注口径）`、`胆拖（排3不定位2胆全拖 / 3D同步附定位胆拖）`、`组三（对子精选）`、`组六（10选5半包复式）`，均独立控在 20 元预算上限内并明确提示择一参考。
+- **全维度缩水筛选工作台**：支持**直选单式 / 组选去重切换**、和值（主走廊 12–16 / 杀极端区）、跨度（3–7）、形态（组六/组三/豹子）、胆码/杀号、大小比、单双比、质合比（圈内口径 `12357` 质）、边中比（`89012` 边）、012 路结构、排除定位拖拉机（16注）与组选顺子（48注）、按权重截断至 20 元预算内、一键复制号码及派奖加奖试算。
+- **多窗口滚动回测与 SVG 盈亏曲线**：严格按时间顺序（Zero Look-Ahead）支持近 10 / 30 / 100 期逐日滚动推演，内置零依赖 SVG 累计盈亏对比曲线（五大玩法 vs 随机理论期望）。
+- **精确二项检验与冻结实验**：使用基于 `math.lgamma` 的精确双侧二项检验替代正态近似，并在 `EXP-01` 中强制校验前后半段独立窗口方向一致性。
+- **双源交叉核验与真实锁盘闭环结算**：
+  - `engine/sources/fetcher.py` 集成排列3官方（`webapi.sporttery.cn`）、福彩3D官方（`www.cwl.gov.cn`）与 500 彩票网历史表格辅源，支持双源交叉核验、跨年期号推算、补采升序原子落盘与演示数据一键替换。
+  - `engine/review/ledger.py` 支持对开奖前生成的 SHA-256 锁盘快照执行真实核验与幂等结算，并按自然月主力参考策略驱动真实月度止损与连黑熔断监控。
 
 ## 标准 GitHub 项目结构
 
 ```text
 digit3-engine/
-├── .github/workflows/      # ci.yml（PR回归）+ daily-forecast.yml（每日运行与Pages发布）
+├── .github/workflows/      # ci.yml（Ruff + 单测 + 自检）+ daily-forecast.yml（同步 + 结算 + Pages发布）+ pages.yml
 ├── config/                 # lotteries.json / strategy.json / experiments.json
 ├── data/                   # pl3/ 与 fc3d/ 物理隔离的 draws.csv、snapshots/、ledger.csv
-├── docs/                   # UI_DESIGN.md / EXPERIMENT_REGISTRY.md / DATA_SCHEMA.md / BACKTEST_REVIEW.md
+├── docs/                   # UI_DESIGN.md / EXPERIMENT_REGISTRY.md / DATA_SCHEMA.md / BACKTEST_REVIEW.md / RULES_REFERENCE.md
 ├── engine/
-│   ├── sources/            # draw_loader.py（隔离加载）+ fetcher.py（双源交叉核验）
-│   ├── prediction/         # morphology.py（全维度切号）+ stats.py + recommender.py（五大玩法生成）
-│   ├── strategy/           # play_templates.py（圈内手法速算）+ budget_guard.py（硬预算锁）
-│   ├── backtest/           # walk_forward.py（逐日滚动回测与调优）+ experiments.py（冻结实验）
-│   ├── integrity/          # lock_chain.py（SHA-256锁盘）
-│   ├── review/             # ledger.py（Shadow虚拟账本与幂等结算）
+│   ├── sources/            # draw_loader.py（隔离加载与跨年期号）+ fetcher.py（双源抓取与交叉核验）
+│   ├── prediction/         # morphology.py（全维度切号与组选去重）+ stats.py + recommender.py（五大玩法生成）
+│   ├── strategy/           # play_templates.py（圈内手法速算）+ budget_guard.py（月度止损与连黑熔断）
+│   ├── backtest/           # walk_forward.py（多窗口滚动回测与曲线）+ experiments.py（精确二项冻结实验）
+│   ├── integrity/          # lock_chain.py（SHA-256防篡改锁盘）
+│   ├── review/             # ledger.py（真实锁盘结算 + 固定基线对照 + 月度风控统计）
 │   ├── main.py / selfcheck.py / build_site.py
-├── scripts/                # sync_draws.py（历史补采与每日增量同步）
+├── scripts/                # sync_draws.py（排3 / 福彩3D 历史补采与每日双源同步）
 ├── tests/                  # test_engine.py（Python标准库unittest回归测试）
 ├── web/                    # index.html（4标签静态工作台）+ data/latest.json
 ├── pyproject.toml / requirements.txt / LICENSE / .gitignore
@@ -40,12 +42,15 @@ digit3-engine/
 # 1. 运行全量单元测试（Python 3.9+ 零外部依赖）
 python3 -m unittest discover -s tests -v
 
-# 2. 运行五大玩法预测生成、10期逐日滚动回测、Shadow结算并构建静态站数据
+# 2. （可选，联网环境）双源同步最新官方开奖数据并替换演示快照
+python3 -m scripts.sync_draws --lottery all --mode backfill --pages 10 --replace-demo
+
+# 3. 运行真实锁盘结算、基线影子结算、多窗口滚动回测并构建静态站数据
 python3 -m engine.main --lottery all
 
-# 3. 运行隔离性、预算锁与锁盘哈希完整性自检
+# 4. 运行隔离性、预算锁、账本口径与锁盘哈希完整性自检
 python3 -m engine.selfcheck --fail-on-critical
 
-# 4. 本地预览静态页面（包含历史开奖、预测推荐、缩水筛选和回测对比）
+# 5. 本地预览静态页面
 python3 -m http.server 8080 --directory web
 ```

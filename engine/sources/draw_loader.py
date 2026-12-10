@@ -1,8 +1,11 @@
 import csv
 import json
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
+
+BEIJING_TZ = timezone(timedelta(hours=8))
 
 
 @dataclass(frozen=True)
@@ -34,6 +37,52 @@ class DrawRecord:
     @property
     def code_str(self) -> str:
         return f"{self.d1}{self.d2}{self.d3}"
+
+
+def is_official_source(source_type: str) -> bool:
+    """判断数据来源是否为官方真值（兼容 official / official_sporttery / official_verified 等）。"""
+    return (source_type or "").strip().lower().startswith("official")
+
+
+def normalize_issue(raw_issue: str, draw_date: str = "") -> str:
+    """将期号统一规范为 7 位 YYYYNNN 格式（兼容体彩 5 位 YYNNN 与 7 位 YYYYNNN）。"""
+    cleaned = "".join(ch for ch in str(raw_issue or "").strip() if ch.isdigit())
+    if len(cleaned) == 7:
+        return cleaned
+    if len(cleaned) == 5:
+        yy = cleaned[:2]
+        seq = cleaned[2:]
+        if draw_date and len(draw_date) >= 4 and draw_date[:4].isdigit():
+            century = draw_date[:2]
+        else:
+            century = "20"
+        return f"{century}{yy}{seq}"
+    return cleaned
+
+
+def predict_next_issue(
+    draws: List[DrawRecord],
+    today_bj: Optional[date] = None,
+) -> str:
+    """根据最新一期与当前北京时间推算下一期号，正确处理跨年（如 2026351 -> 2027001）。"""
+    ref_today = today_bj or datetime.now(BEIJING_TZ).date()
+    if not draws:
+        return f"{ref_today.year}001"
+
+    last = draws[-1]
+    last_issue = normalize_issue(last.issue, last.draw_date)
+    if len(last_issue) == 7 and last_issue.isdigit():
+        last_year = int(last_issue[:4])
+        last_seq = int(last_issue[4:])
+        # 若最新开奖为上一年年底（12月）且当前北京时间已进入新一年，则跨年归 001
+        if (
+            ref_today.year > last_year
+            and last.draw_date.startswith(f"{last_year}-12")
+        ):
+            return f"{ref_today.year}001"
+        return f"{last_year}{last_seq + 1:03d}"
+
+    return str(int(last.issue) + 1)
 
 
 def load_lottery_configs(root_dir: Path) -> Dict[str, dict]:

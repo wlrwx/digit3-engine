@@ -5,7 +5,7 @@ from typing import Dict
 
 from engine.backtest.experiments import run_all_experiments
 from engine.backtest.walk_forward import run_walk_forward_backtest
-from engine.integrity.lock_chain import lock_decision_snapshot
+from engine.integrity.lock_chain import list_snapshots, lock_decision_snapshot
 from engine.prediction.morphology import classify_combo, filter_combos
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.prediction.stats import (
@@ -14,8 +14,13 @@ from engine.prediction.stats import (
     compute_uniform_prior,
     summarize_recent_morphology,
 )
-from engine.review.ledger import load_ledger
-from engine.sources.draw_loader import load_draws, load_lottery_configs
+from engine.review.ledger import compute_monthly_budget_metrics, load_ledger
+from engine.sources.draw_loader import (
+    is_official_source,
+    load_draws,
+    load_lottery_configs,
+    predict_next_issue,
+)
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
 from engine.strategy.play_templates import list_all_templates
 
@@ -24,7 +29,7 @@ BEIJING_TZ = timezone(timedelta(hours=8))
 COVERAGE_CHECKLIST = {
     "plays": [
         {"id": "zhixuan", "name": "直选（定位精选）", "status": "已纳入", "detail": "主走廊和值 + 跨度3-7 + 排顺子/全同路，输出具体直选号"},
-        {"id": "hezhi", "name": "和值（主走廊包点）", "status": "已纳入", "detail": "输出核心和值点、直选/组选总注数与预算内精选包点号"},
+        {"id": "hezhi", "name": "和值（主走廊组六精选）", "status": "已纳入", "detail": "输出核心和值点组六精选（≤20元）；3D同步附官方14档和数单注参考"},
         {"id": "dantuo", "name": "胆拖（不定位 / 3D定位）", "status": "已纳入", "detail": "排3不定位2胆全拖组六；3D同步附定位胆拖参考"},
         {"id": "zu3", "name": "组三（对子精选）", "status": "已纳入", "detail": "输出精选对子组合并提示27%低频特征与防重仓预警"},
         {"id": "zu6", "name": "组六（10选5半包复式）", "status": "已纳入", "detail": "输出5码组六复式完整10注展开号，贴合20元单期预算"},
@@ -37,8 +42,9 @@ COVERAGE_CHECKLIST = {
         "大小比（01234小 / 56789大）与 1/8 大小半包",
         "单双比（13579单 / 02468双）",
         "质合比（圈内口径：12357质 / 04689合）",
-        "边中比（89012边 / 34567中）与 012 路",
-        "排除拖拉机（顺子）与全同路",
+        "边中比（89012边 / 34567中）与 012 路形态",
+        "排除定位拖拉机（16注）/ 组选顺子（48注）/ 全同路",
+        "直选 / 组选去重切换与一键复制/按权重截断至20元",
     ],
 }
 
@@ -69,7 +75,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "title": "均衡形态参考（主走廊）",
             "tag": "结构密集区",
             "risk_level": "MEDIUM",
-            "summary": f"和值 12-16 + 跨度 3-7 组六形态，共覆盖 {len(corridor_combos)} 注直选空间。",
+            "summary": f"和值 12-16 + 跨度 3-7 组六形态，共覆盖 {len(corridor_combos)} 注直选（{len(corridor_combos)//6} 注组六）空间。",
             "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。",
         },
         {
@@ -93,12 +99,31 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         },
     ]
 
-    next_issue = str(int(draws[-1].issue) + 1) if draws else "2026001"
+    next_issue = predict_next_issue(draws)
     params = RecommenderParams(
         budget_cap_rmb=int(strategy_cfg.get("single_issue_budget_cap_rmb", 20)),
     )
-    next_forecast = generate_recommendations(lottery, next_issue, draws, params=params)
-    walk_forward = run_walk_forward_backtest(lottery, draws, eval_days=10, params=params)
+    fc3d_hezhi_prizes = cfg.get("hezhi_prizes_rmb") if lottery == "fc3d" else None
+    next_forecast = generate_recommendations(
+        lottery,
+        next_issue,
+        draws,
+        params=params,
+        fc3d_hezhi_prizes=fc3d_hezhi_prizes,
+    )
+
+    # 多窗口逐日滚动回测（10 / 30 / 100 期）
+    wf_windows: Dict[str, dict] = {}
+    for w in (10, 30, 100):
+        wf_windows[str(w)] = run_walk_forward_backtest(
+            lottery,
+            draws,
+            eval_days=w,
+            params=params,
+            fc3d_hezhi_prizes=fc3d_hezhi_prizes,
+            max_daily_rows=20,
+        )
+    walk_forward = wf_windows["10"]
 
     # 将下期五大玩法具体推荐号纳入 SHA-256 锁盘快照
     snapshot = lock_decision_snapshot(
@@ -123,14 +148,20 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
     total_payout = sum(int(r["payout_rmb"]) for r in ledger_rows)
     total_rand_net = sum(int(r["baseline_random_net_rmb"]) for r in ledger_rows)
 
+    budget_metrics = compute_monthly_budget_metrics(
+        ledger_rows,
+        reference_date_str=draws[-1].draw_date if draws else None,
+    )
     budget_check = check_budget_guard(
         lottery=lottery,
-        cost_rmb=20,
+        cost_rmb=int(params.budget_cap_rmb),
         multiplier=1,
-        consecutive_misses=0,
-        month_loss_rmb=max(0, total_cost - total_payout),
+        consecutive_misses=int(budget_metrics["consecutive_misses"]),
+        month_loss_rmb=int(budget_metrics["month_loss_rmb"]),
         lottery_cfg=cfg,
         strategy_cfg=strategy_cfg,
+        target_month=str(budget_metrics["target_month"]),
+        reference_strategy=str(budget_metrics["reference_strategy"]),
     )
 
     recent_draws_enriched = []
@@ -147,16 +178,21 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "size_ratio": morph["size_ratio"],
             "parity_ratio": morph["parity_ratio"],
             "prime_ratio": morph["prime_ratio"],
+            "edge_ratio": morph["edge_ratio"],
             "road_pattern": morph["road_pattern"],
             "is_promo": d.is_promo,
             "limit_note": d.limit_note,
         })
 
+    source_type = draws[-1].source_type if draws else "empty"
+    all_snapshots = list_snapshots(root_dir, lottery)
+
     return {
         "config": cfg,
         "coverage": COVERAGE_CHECKLIST,
         "sample_count": len(draws),
-        "data_source_type": draws[-1].source_type if draws else "empty",
+        "data_source_type": source_type,
+        "is_official_data": is_official_source(source_type),
         "uniform_prior": compute_uniform_prior(),
         "recent_morphology": summarize_recent_morphology(draws, window=30),
         "position_stats_100": compute_position_stats(draws, window=100),
@@ -164,6 +200,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "radars": radars,
         "next_forecast": next_forecast,
         "walk_forward_backtest": walk_forward,
+        "walk_forward_windows": wf_windows,
         "play_templates": list_all_templates(
             promo_uplift_zhixuan=int(uplift.get("zhixuan", 0)),
             promo_uplift_zu3=int(uplift.get("zu3", 0)),
@@ -172,8 +209,10 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "budget_guard": budget_check,
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
+        "locked_snapshots_count": len(all_snapshots),
         "shadow_summary": {
             "rows_count": len(ledger_rows),
+            "locked_rows_count": int(budget_metrics["locked_rows_count"]),
             "total_cost_rmb": total_cost,
             "total_payout_rmb": total_payout,
             "net_rmb": total_payout - total_cost,
@@ -188,6 +227,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
+        "version": "0.3.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {

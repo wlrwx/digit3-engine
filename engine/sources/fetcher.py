@@ -1,21 +1,31 @@
 """排列3 / 福彩3D 数据抓取、双源交叉核验与只追加（Append-Only）真值入库模块。
 
 设计原则（迁移自 Sporttery Engine）：
-1. 抓取与计算分离：本模块只负责把经过核验的官方开奖真值追加写入 data/<lottery>/draws.csv；
+1. 抓取与计算分离：本模块只负责把经过核验的官方开奖真值写入 data/<lottery>/draws.csv；
    预测、实验与站点构建只消费仓库内已落盘的快照。
-2. 双源交叉核验：主源与交叉核验源在期号、日期、三位开奖号完全一致时才允许入库，
+2. 双源交叉核验：主源与交叉核验源在期号、开奖日期、三位开奖号完全一致时才允许入库，
    发现不一致或异常直接拦截，防止脏数据污染历史序列。
-3. 只追加不改写：已落盘的历史期号不可被覆盖，确保长期时间累积的审计真实性。
+3. 历史官方期号不可改写 + 严格升序落盘：已落盘的官方期号绝不覆盖；历史补采插入更早期号时
+   自动按期号升序重排落盘，保证与自检口径一致。
 """
 
 import csv
 import json
+import re
+import time
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from engine.sources.draw_loader import DrawRecord, load_draws, load_lottery_configs
+from engine.sources.draw_loader import (
+    DrawRecord,
+    is_official_source,
+    load_draws,
+    load_lottery_configs,
+    normalize_issue,
+)
 
 CSV_HEADER = [
     "issue",
@@ -32,6 +42,11 @@ CSV_HEADER = [
     "source_type",
 ]
 
+DEFAULT_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+)
+
 
 @dataclass(frozen=True)
 class RawDrawCandidate:
@@ -47,7 +62,37 @@ class RawDrawCandidate:
     sales_rmb: int = 0
     is_promo: bool = False
     limit_note: str = ""
-    source_name: str = "official"
+    source_name: str = "official_verified"
+
+
+def _http_get_text(
+    url: str,
+    headers: Optional[Dict[str, str]] = None,
+    timeout: int = 15,
+    retries: int = 2,
+    encodings: Tuple[str, ...] = ("utf-8", "gb18030", "gbk"),
+) -> str:
+    req_headers = {"User-Agent": DEFAULT_UA}
+    if headers:
+        req_headers.update(headers)
+
+    last_err: Optional[Exception] = None
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=req_headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read()
+            for enc in encodings:
+                try:
+                    return raw.decode(enc)
+                except UnicodeDecodeError:
+                    continue
+            return raw.decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_err = exc
+            if attempt < retries:
+                time.sleep(1.0 * (attempt + 1))
+    raise RuntimeError(f"请求失败 ({url}): {last_err}")
 
 
 def cross_verify_candidates(
@@ -59,6 +104,9 @@ def cross_verify_candidates(
     for d in (primary.d1, primary.d2, primary.d3):
         if not (0 <= d <= 9):
             return False, f"主源号码越界: {d}"
+
+    if not re.fullmatch(r"\d{7}", primary.issue):
+        return False, f"期号格式非法（需7位YYYYNNN）: {primary.issue}"
 
     if primary.lottery == "pl3" and any(
         x is not None for x in (primary.trial_d1, primary.trial_d2, primary.trial_d3)
@@ -72,14 +120,18 @@ def cross_verify_candidates(
 
     if primary.issue != secondary.issue:
         return False, f"期号不一致: {primary.issue} vs {secondary.issue}"
-    if primary.draw_date != secondary.draw_date:
+    if primary.draw_date and secondary.draw_date and primary.draw_date != secondary.draw_date:
         return False, f"开奖日期不一致: {primary.draw_date} vs {secondary.draw_date}"
     if (primary.d1, primary.d2, primary.d3) != (secondary.d1, secondary.d2, secondary.d3):
         return False, (
             f"开奖号码不一致: {primary.d1}{primary.d2}{primary.d3} "
             f"vs {secondary.d1}{secondary.d2}{secondary.d3}"
         )
-    if primary.lottery == "fc3d" and secondary.trial_d1 is not None:
+    if (
+        primary.lottery == "fc3d"
+        and primary.trial_d1 is not None
+        and secondary.trial_d1 is not None
+    ):
         if (primary.trial_d1, primary.trial_d2, primary.trial_d3) != (
             secondary.trial_d1,
             secondary.trial_d2,
@@ -90,80 +142,287 @@ def cross_verify_candidates(
     return True, "双源交叉核验一致"
 
 
+def cross_verify_batch(
+    primary_list: List[RawDrawCandidate],
+    secondary_list: Optional[List[RawDrawCandidate]],
+    require_secondary: bool = True,
+) -> Tuple[List[RawDrawCandidate], List[str]]:
+    """按期号批量配对主辅源并交叉核验；若辅源携带 3D 试机号且主源缺失，则自动补全。"""
+    sec_map: Dict[str, RawDrawCandidate] = {}
+    if secondary_list:
+        for s in secondary_list:
+            sec_map[s.issue] = s
+
+    verified: List[RawDrawCandidate] = []
+    rejects: List[str] = []
+    seen_issues = set()
+
+    for p in primary_list:
+        if p.issue in seen_issues:
+            continue
+        seen_issues.add(p.issue)
+        sec = sec_map.get(p.issue)
+        ok, reason = cross_verify_candidates(p, sec, require_secondary=require_secondary)
+        if not ok:
+            rejects.append(f"{p.issue}: {reason}")
+            continue
+
+        # 若为福彩3D且主源未提供试机号，辅源提供且开奖号已交叉核验一致，则补全试机号
+        t1, t2, t3 = p.trial_d1, p.trial_d2, p.trial_d3
+        if p.lottery == "fc3d" and t1 is None and sec is not None and sec.trial_d1 is not None:
+            t1, t2, t3 = sec.trial_d1, sec.trial_d2, sec.trial_d3
+
+        source_tag = "official_verified" if sec is not None else f"{p.source_name}_single"
+        verified.append(
+            RawDrawCandidate(
+                lottery=p.lottery,
+                issue=p.issue,
+                draw_date=p.draw_date or (sec.draw_date if sec else ""),
+                d1=p.d1,
+                d2=p.d2,
+                d3=p.d3,
+                trial_d1=t1,
+                trial_d2=t2,
+                trial_d3=t3,
+                sales_rmb=p.sales_rmb or (sec.sales_rmb if sec else 0),
+                is_promo=p.is_promo,
+                limit_note=p.limit_note,
+                source_name=source_tag,
+            )
+        )
+
+    return verified, rejects
+
+
+def _record_to_row(r: DrawRecord) -> List[object]:
+    return [
+        r.issue,
+        r.draw_date,
+        r.d1,
+        r.d2,
+        r.d3,
+        "" if r.trial_d1 is None else r.trial_d1,
+        "" if r.trial_d2 is None else r.trial_d2,
+        "" if r.trial_d3 is None else r.trial_d3,
+        r.sales_rmb,
+        1 if r.is_promo else 0,
+        r.limit_note,
+        r.source_type,
+    ]
+
+
+def _candidate_to_row(c: RawDrawCandidate) -> List[object]:
+    return [
+        c.issue,
+        c.draw_date,
+        c.d1,
+        c.d2,
+        c.d3,
+        "" if c.trial_d1 is None else c.trial_d1,
+        "" if c.trial_d2 is None else c.trial_d2,
+        "" if c.trial_d3 is None else c.trial_d3,
+        c.sales_rmb,
+        1 if c.is_promo else 0,
+        c.limit_note,
+        c.source_name,
+    ]
+
+
 def append_verified_draws(
     root_dir: Path,
     lottery: str,
     verified_candidates: List[RawDrawCandidate],
+    replace_demo: bool = False,
 ) -> Dict[str, int]:
-    """以 Append-Only 方式将核验通过的新期号追加写入 draws.csv。"""
+    """将核验通过的新期号写入 draws.csv：严禁覆盖已有官方记录，且始终保持期号严格升序。"""
     configs = load_lottery_configs(root_dir)
     if lottery not in configs:
         raise ValueError(f"不支持的彩种: {lottery}")
     csv_path = root_dir / configs[lottery]["data_file"]
     csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-    existing_issues = set()
+    existing_records: List[DrawRecord] = []
     if csv_path.exists():
-        existing_records: List[DrawRecord] = load_draws(root_dir, lottery)
-        existing_issues = {r.issue for r in existing_records}
+        existing_records = load_draws(root_dir, lottery)
 
-    # 按期号升序排序，仅追加未入库的新期号
-    new_rows = [
-        c for c in sorted(verified_candidates, key=lambda x: x.issue)
-        if c.issue not in existing_issues
+    removed_demo = 0
+    if replace_demo and verified_candidates:
+        kept_records = [r for r in existing_records if is_official_source(r.source_type)]
+        removed_demo = len(existing_records) - len(kept_records)
+    else:
+        kept_records = existing_records
+
+    existing_issues = {r.issue for r in kept_records}
+    unique_new: Dict[str, RawDrawCandidate] = {}
+    for c in verified_candidates:
+        if c.issue not in existing_issues and c.issue not in unique_new:
+            unique_new[c.issue] = c
+
+    new_list = list(unique_new.values())
+    skipped = len(verified_candidates) - len(new_list)
+
+    if not new_list and removed_demo == 0:
+        return {"appended": 0, "skipped_existing": skipped, "removed_demo": 0}
+
+    # 合并并按期号严格升序原子落盘，避免历史补采破坏升序校验
+    combined: List[Tuple[str, List[object]]] = [
+        (r.issue, _record_to_row(r)) for r in kept_records
+    ] + [
+        (c.issue, _candidate_to_row(c)) for c in new_list
     ]
-    skipped = len(verified_candidates) - len(new_rows)
+    combined.sort(key=lambda x: x[0])
 
-    write_header = not csv_path.exists()
-    with csv_path.open("a", encoding="utf-8", newline="") as f:
+    tmp_path = csv_path.with_suffix(".csv.tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="") as f:
         writer = csv.writer(f)
-        if write_header:
-            writer.writerow(CSV_HEADER)
-        for c in new_rows:
-            writer.writerow([
-                c.issue,
-                c.draw_date,
-                c.d1,
-                c.d2,
-                c.d3,
-                "" if c.trial_d1 is None else c.trial_d1,
-                "" if c.trial_d2 is None else c.trial_d2,
-                "" if c.trial_d3 is None else c.trial_d3,
-                c.sales_rmb,
-                1 if c.is_promo else 0,
-                c.limit_note,
-                c.source_name,
-            ])
+        writer.writerow(CSV_HEADER)
+        for _, row in combined:
+            writer.writerow(row)
+    tmp_path.replace(csv_path)
 
-    return {"appended": len(new_rows), "skipped_existing": skipped}
+    return {
+        "appended": len(new_list),
+        "skipped_existing": skipped,
+        "removed_demo": removed_demo,
+    }
 
 
 def fetch_official_pl3_page(page_size: int = 30, page_no: int = 1) -> List[RawDrawCandidate]:
-    """体彩排列3官方公开历史开奖接口适配器（按需在联网环境调用）。"""
+    """体彩排列3官方公开历史开奖接口适配器。"""
     url = (
         "https://webapi.sporttery.cn/gateway/lottery/getHistoryPageListV1.qry"
         f"?gameNo=35&provinceId=0&pageSize={page_size}&isVerify=1&pageNo={page_no}"
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "digit3-engine/1.0"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
-
+    text = _http_get_text(
+        url,
+        headers={"Referer": "https://static.sporttery.cn/", "Origin": "https://static.sporttery.cn"},
+    )
+    payload = json.loads(text)
     items = payload.get("value", {}).get("list", [])
     results: List[RawDrawCandidate] = []
     for item in items:
         raw_num = (item.get("lotteryDrawResult") or "").strip().split()
         if len(raw_num) != 3:
             continue
+        draw_date = str(item.get("lotteryDrawTime", "")).strip()[:10]
+        issue = normalize_issue(str(item.get("lotteryDrawNum", "")).strip(), draw_date)
+        sales_str = str(item.get("totalSaleAmount", "0") or "0").replace(",", "").strip()
         results.append(
             RawDrawCandidate(
                 lottery="pl3",
-                issue=str(item.get("lotteryDrawNum", "")).strip(),
-                draw_date=str(item.get("lotteryDrawTime", "")).strip()[:10],
+                issue=issue,
+                draw_date=draw_date,
                 d1=int(raw_num[0]),
                 d2=int(raw_num[1]),
                 d3=int(raw_num[2]),
-                sales_rmb=int(float(str(item.get("totalSaleAmount", "0") or "0").replace(",", ""))),
+                sales_rmb=int(float(sales_str)) if sales_str else 0,
                 source_name="official_sporttery",
             )
         )
     return results
+
+
+def fetch_official_fc3d_page(page_size: int = 30, page_no: int = 1) -> List[RawDrawCandidate]:
+    """福彩3D官方公开历史开奖接口适配器（中国福利彩票官网 cwl.gov.cn）。"""
+    url = (
+        "https://www.cwl.gov.cn/cwl_admin/front/cwlkj/search/kjxx/findDrawNotice"
+        f"?name=3d&pageNo={page_no}&pageSize={page_size}&systemType=PC"
+    )
+    text = _http_get_text(
+        url,
+        headers={
+            "Referer": "https://www.cwl.gov.cn/ygkj/wqkjgg/fc3d/",
+            "Accept": "application/json, text/javascript, */*; q=0.01",
+        },
+    )
+    payload = json.loads(text)
+    items = payload.get("result", []) or []
+    results: List[RawDrawCandidate] = []
+    for item in items:
+        raw_red = (item.get("red") or "").strip()
+        parts = [p.strip() for p in re.split(r"[,\s]+", raw_red) if p.strip()]
+        if len(parts) != 3:
+            continue
+        draw_date = str(item.get("date", "")).strip()[:10]
+        issue = normalize_issue(str(item.get("code", "")).strip(), draw_date)
+        sales_str = str(item.get("totalSales", "0") or "0").replace(",", "").strip()
+        results.append(
+            RawDrawCandidate(
+                lottery="fc3d",
+                issue=issue,
+                draw_date=draw_date,
+                d1=int(parts[0]),
+                d2=int(parts[1]),
+                d3=int(parts[2]),
+                sales_rmb=int(float(sales_str)) if sales_str else 0,
+                source_name="official_cwl",
+            )
+        )
+    return results
+
+
+def parse_500_history_html(lottery: str, html_text: str) -> List[RawDrawCandidate]:
+    """解析 500 彩票网历史开奖表格（零第三方依赖），作为双源交叉核验辅源。"""
+    results: List[RawDrawCandidate] = []
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", html_text, flags=re.IGNORECASE | re.DOTALL)
+    for row_html in rows:
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", row_html, flags=re.IGNORECASE | re.DOTALL)
+        cleaned = [re.sub(r"<[^>]+>", "", c).replace("&nbsp;", " ").strip() for c in cells]
+        if len(cleaned) < 3:
+            continue
+
+        # 期号通常在第 0 列（5位或7位数字）
+        raw_issue = cleaned[0]
+        if not re.fullmatch(r"\d{5,7}", raw_issue):
+            continue
+
+        # 寻找开奖号码列（3 个空格/逗号分隔的 0-9 数字，或连续3位数字）
+        digits: Optional[Tuple[int, int, int]] = None
+        for cell in cleaned[1:4]:
+            m_sep = re.fullmatch(r"(\d)\s*[,\s]\s*(\d)\s*[,\s]\s*(\d)", cell)
+            if m_sep:
+                digits = (int(m_sep.group(1)), int(m_sep.group(2)), int(m_sep.group(3)))
+                break
+            m_compact = re.fullmatch(r"(\d)(\d)(\d)", cell)
+            if m_compact:
+                digits = (int(m_compact.group(1)), int(m_compact.group(2)), int(m_compact.group(3)))
+                break
+        if digits is None:
+            continue
+
+        # 日期列（YYYY-MM-DD）
+        draw_date = ""
+        for cell in reversed(cleaned):
+            m_date = re.search(r"(\d{4}-\d{2}-\d{2})", cell)
+            if m_date:
+                draw_date = m_date.group(1)
+                break
+
+        issue = normalize_issue(raw_issue, draw_date)
+        results.append(
+            RawDrawCandidate(
+                lottery=lottery,
+                issue=issue,
+                draw_date=draw_date,
+                d1=digits[0],
+                d2=digits[1],
+                d3=digits[2],
+                source_name="secondary_500",
+            )
+        )
+    return results
+
+
+def fetch_secondary_500(lottery: str, limit: int = 30) -> List[RawDrawCandidate]:
+    """抓取 500 彩票网历史开奖表格作为排列3 / 福彩3D 的交叉核验源。"""
+    if lottery == "pl3":
+        url = f"https://datachart.500.com/pls/history/inc/history.php?limit={limit}"
+        referer = "https://datachart.500.com/pls/"
+    elif lottery == "fc3d":
+        url = f"https://datachart.500.com/sd/history/inc/history.php?limit={limit}"
+        referer = "https://datachart.500.com/sd/"
+    else:
+        raise ValueError(f"不支持的彩种: {lottery}")
+
+    html_text = _http_get_text(url, headers={"Referer": referer})
+    return parse_500_history_html(lottery, html_text)
