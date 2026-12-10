@@ -128,8 +128,8 @@ class TestDigit3Engine(unittest.TestCase):
     def test_fetcher_500_parser_and_sorted_append_and_demo_replace(self) -> None:
         sample_html = """
         <table>
-          <tr class="t_tr1"><td>26092</td><td>4 7 2</td><td>13</td><td>52,431,234</td><td>2026-04-12</td></tr>
-          <tr class="t_tr1"><td>2026091</td><td>0 5 9</td><td>14</td><td>48,000,000</td><td>2026-04-11</td></tr>
+          <tr class="t_tr1"><!--<td>2</td>--><td class="t_tr1">26092</td><td class="cfont2">4 7 2</td><td class="cfont4">13</td><td class="t_tr1">52,431,234</td><td>2026-04-12</td></tr>
+          <tr class="t_tr1"><!--<td>2</td>--><td>2026091</td><td>0 5 9</td><td>14</td><td>48,000,000</td><td>2026-04-11</td></tr>
         </table>
         """
         parsed = parse_500_history_html("pl3", sample_html)

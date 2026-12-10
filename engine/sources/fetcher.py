@@ -345,7 +345,8 @@ def fetch_official_fc3d_page(page_size: int = 30, page_no: int = 1) -> List[RawD
             continue
         draw_date = str(item.get("date", "")).strip()[:10]
         issue = normalize_issue(str(item.get("code", "")).strip(), draw_date)
-        sales_str = str(item.get("totalSales", "0") or "0").replace(",", "").strip()
+        sales_raw = item.get("sales") or item.get("totalSales") or "0"
+        sales_str = str(sales_raw).replace(",", "").strip()
         results.append(
             RawDrawCandidate(
                 lottery="fc3d",
@@ -364,14 +365,16 @@ def fetch_official_fc3d_page(page_size: int = 30, page_no: int = 1) -> List[RawD
 def parse_500_history_html(lottery: str, html_text: str) -> List[RawDrawCandidate]:
     """解析 500 彩票网历史开奖表格（零第三方依赖），作为双源交叉核验辅源。"""
     results: List[RawDrawCandidate] = []
-    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", html_text, flags=re.IGNORECASE | re.DOTALL)
+    # 先移除页面里的 HTML 注释（500 表格行首存在 <!--<td>2</td>--> 注释列）
+    stripped_html = re.sub(r"<!--.*?-->", "", html_text, flags=re.DOTALL)
+    rows = re.findall(r"<tr[^>]*>(.*?)</tr>", stripped_html, flags=re.IGNORECASE | re.DOTALL)
     for row_html in rows:
         cells = re.findall(r"<td[^>]*>(.*?)</td>", row_html, flags=re.IGNORECASE | re.DOTALL)
-        cleaned = [re.sub(r"<[^>]+>", "", c).replace("&nbsp;", " ").strip() for c in cells]
+        cleaned = [re.sub(r"<[^>]+>", "", c).replace("&nbsp;", " ").replace("&nbsp", " ").strip() for c in cells]
         if len(cleaned) < 3:
             continue
 
-        # 期号通常在第 0 列（5位或7位数字）
+        # 期号在第 0 列（5位或7位数字）
         raw_issue = cleaned[0]
         if not re.fullmatch(r"\d{5,7}", raw_issue):
             continue
@@ -398,6 +401,13 @@ def parse_500_history_html(lottery: str, html_text: str) -> List[RawDrawCandidat
                 draw_date = m_date.group(1)
                 break
 
+        # 销售额列（通常在第 3 列，如 40,440,390）
+        sales_rmb = 0
+        if len(cleaned) > 3:
+            s_clean = cleaned[3].replace(",", "").strip()
+            if s_clean.isdigit():
+                sales_rmb = int(s_clean)
+
         issue = normalize_issue(raw_issue, draw_date)
         results.append(
             RawDrawCandidate(
@@ -407,6 +417,7 @@ def parse_500_history_html(lottery: str, html_text: str) -> List[RawDrawCandidat
                 d1=digits[0],
                 d2=digits[1],
                 d3=digits[2],
+                sales_rmb=sales_rmb,
                 source_name="secondary_500",
             )
         )
