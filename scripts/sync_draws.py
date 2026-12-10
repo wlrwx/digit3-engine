@@ -1,7 +1,7 @@
 """历史补采（backfill）与每日增量同步（daily）调度入口。
 
-默认执行双源交叉核验（官方主源 + 500.com 辅源）；如在特定网络环境下辅源不可达，
-可显式传入 --allow-single-source 降级为单源模式，但会在 source_type 中如实标注。
+默认执行双源交叉核验（官方主源 + 500.com 辅源）；如在海外 CI 环境任一源被 WAF/地域拦截，
+传入 --allow-single-source 可自动降级使用可达源，并在 source_type 中如实标注来源。
 """
 
 import argparse
@@ -28,27 +28,58 @@ def sync_one_lottery(
 ) -> bool:
     page_size = 30
     primary_all: List[RawDrawCandidate] = []
-    for page in range(1, pages + 1):
-        if lottery == "pl3":
-            primary_all.extend(fetch_official_pl3_page(page_size=page_size, page_no=page))
-        else:
-            primary_all.extend(fetch_official_fc3d_page(page_size=page_size, page_no=page))
+    primary_err = None
+    try:
+        for page in range(1, pages + 1):
+            if lottery == "pl3":
+                primary_all.extend(fetch_official_pl3_page(page_size=page_size, page_no=page))
+            else:
+                primary_all.extend(fetch_official_fc3d_page(page_size=page_size, page_no=page))
+    except Exception as exc:
+        primary_err = exc
+        print(f"[{lottery}] 官方主源抓取失败: {exc}")
 
     secondary_all: List[RawDrawCandidate] = []
+    secondary_err = None
     try:
         secondary_all = fetch_secondary_500(lottery, limit=pages * page_size + 10)
     except Exception as exc:
-        if not allow_single_source:
-            print(f"[{lottery}] 交叉核验辅源抓取失败，已拦截入库: {exc}")
-            return False
-        print(f"[{lottery}] 警告：交叉核验辅源不可达 ({exc})，按 --allow-single-source 降级单源校验。")
+        secondary_err = exc
+        print(f"[{lottery}] 交叉核验辅源(500.com)抓取失败: {exc}")
 
-    require_secondary = not allow_single_source or len(secondary_all) > 0
-    verified, rejects = cross_verify_batch(
-        primary_all,
-        secondary_all if secondary_all else None,
-        require_secondary=require_secondary,
-    )
+    if primary_all and secondary_all:
+        verified, rejects = cross_verify_batch(primary_all, secondary_all, require_secondary=True)
+    elif allow_single_source and primary_all:
+        print(f"[{lottery}] 辅源不可达，按 --allow-single-source 使用官方主源入库。")
+        verified, rejects = cross_verify_batch(primary_all, None, require_secondary=False)
+    elif allow_single_source and secondary_all:
+        print(f"[{lottery}] 官方主源在当前节点不可达，按 --allow-single-source 降级使用 500 辅源。")
+        fallback_rows = [
+            RawDrawCandidate(
+                lottery=c.lottery,
+                issue=c.issue,
+                draw_date=c.draw_date,
+                d1=c.d1,
+                d2=c.d2,
+                d3=c.d3,
+                trial_d1=c.trial_d1,
+                trial_d2=c.trial_d2,
+                trial_d3=c.trial_d3,
+                sales_rmb=c.sales_rmb,
+                is_promo=c.is_promo,
+                limit_note=c.limit_note,
+                source_name="official_500_fallback",
+            )
+            for c in secondary_all
+        ]
+        verified, rejects = cross_verify_batch(fallback_rows, None, require_secondary=False)
+    else:
+        print(
+            f"[{lottery}] 双源均不可用或未开启单源降级，已拦截入库 "
+            f"(primary_err={primary_err}, secondary_err={secondary_err})。"
+        )
+        return False
+
     if rejects:
         print(f"[{lottery}] 交叉核验拦截 {len(rejects)} 期（示例：{rejects[:3]}）")
 
