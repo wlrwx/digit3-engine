@@ -359,7 +359,7 @@
           <div style="overflow-x:auto;">
             <table>
               <thead>
-                <tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>大小/单双/边中/012路</th></tr>
+                <tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>销售额</th><th>大小/单双/边中/012路</th></tr>
               </thead>
               <tbody id="draws-tbody"></tbody>
             </table>
@@ -423,6 +423,14 @@
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+    }
+
+    function formatSalesRmb(val) {
+      const n = Number(val || 0);
+      if (!n || Number.isNaN(n)) return '-';
+      if (n >= 100000000) return `${(n / 100000000).toFixed(2)} 亿`;
+      if (n >= 10000) return `${(n / 10000).toFixed(1)} 万`;
+      return `${n.toLocaleString('zh-CN')} 元`;
     }
 
     async function init() {
@@ -671,15 +679,20 @@
       const cfg = b.config;
       const fc = b.next_forecast;
 
+      const latestDraw = (b.recent_draws && b.recent_draws[0]) || null;
+      const latestSalesStr = latestDraw && latestDraw.sales_rmb
+        ? ` · 上期(${latestDraw.issue})销售额 ${formatSalesRmb(latestDraw.sales_rmb)}`
+        : '';
       document.getElementById('subtitle').textContent =
-        `${cfg.name}（${cfg.issuer}）· 已累积 ${b.sample_count} 期 · 倍投上限 ${cfg.max_multiplier} 倍 · 多期上限 ${cfg.max_multi_issue} 期`;
+        `${cfg.name}（${cfg.issuer}）· 已累积 ${b.sample_count} 期${latestSalesStr} · 倍投上限 ${cfg.max_multiplier} 倍 · 多期上限 ${cfg.max_multi_issue} 期`;
 
       const isOfficial = Boolean(b.is_official_data) || String(b.data_source_type || '').startsWith('official');
       const srcTag = document.getElementById('source-tag');
       srcTag.textContent = isOfficial ? `官方真值快照 (${b.data_source_type})` : '演示基准快照 (demo_snapshot)';
       srcTag.className = 'tag ' + (isOfficial ? 'OK' : 'WARN');
 
-      document.getElementById('th-trial').style.display = cfg.has_trial_code ? '' : 'none';
+      const hasTrialData = Boolean(cfg.has_trial_code && (b.recent_draws || []).some(d => d.trial_code));
+      document.getElementById('th-trial').style.display = hasTrialData ? '' : 'none';
       document.getElementById('footer-lock').textContent =
         `下一期锁盘（${b.locked_snapshot.target_issue}）SHA-256：${b.locked_snapshot.sha256.slice(0, 16)}... · 累计锁盘 ${b.locked_snapshots_count || 1} 期`;
 
@@ -753,9 +766,10 @@
           <td>${escapeHtml(d.issue)}</td>
           <td>${escapeHtml(d.draw_date)}</td>
           <td><code>${escapeHtml(d.code)}</code></td>
-          ${cfg.has_trial_code ? `<td><code>${escapeHtml(d.trial_code || '-')}</code></td>` : ''}
+          ${hasTrialData ? `<td><code>${escapeHtml(d.trial_code || '-')}</code></td>` : ''}
           <td>${d.sum} / ${d.span}</td>
           <td>${escapeHtml(d.group_type)}</td>
+          <td title="${d.sales_rmb ? Number(d.sales_rmb).toLocaleString('zh-CN') + ' 元' : ''}">${formatSalesRmb(d.sales_rmb)}</td>
           <td class="muted">${escapeHtml(d.size_ratio)} · ${escapeHtml(d.parity_ratio)} · ${escapeHtml(d.edge_ratio || '-')} · ${escapeHtml(d.road_pattern)}</td>
         </tr>
       `).join('');
@@ -771,8 +785,9 @@
         </tr>
       `).join('');
 
-      // Experiments
-      document.getElementById('experiments-tbody').innerHTML = b.experiments.map(e => {
+      // Experiments（当试机号样本为 0 时自动隐藏 EXP-01，避免空占位）
+      const visibleExps = (b.experiments || []).filter(e => !(e.id === 'EXP-01' && e.sample_issues === 0));
+      document.getElementById('experiments-tbody').innerHTML = visibleExps.map(e => {
         let resText = '';
         if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
           resText = `ROI ${(e.net_roi * 100).toFixed(1)}% / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;

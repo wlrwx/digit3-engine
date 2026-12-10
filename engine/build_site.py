@@ -180,6 +180,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "prime_ratio": morph["prime_ratio"],
             "edge_ratio": morph["edge_ratio"],
             "road_pattern": morph["road_pattern"],
+            "sales_rmb": d.sales_rmb,
             "is_promo": d.is_promo,
             "limit_note": d.limit_note,
         })

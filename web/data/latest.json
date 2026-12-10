@@ -2,7 +2,7 @@
   "project": "Digit3 Engine",
   "version": "0.3.0",
   "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
-  "generated_at_beijing": "2026-12-10 17:06:09 CST",
+  "generated_at_beijing": "2026-12-10 17:20:05 CST",
   "lotteries": {
     "pl3": {
       "config": {
@@ -9804,6 +9804,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "2:1",
           "road_pattern": "011",
+          "sales_rmb": 40440390,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9820,6 +9821,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "3:0",
           "road_pattern": "122",
+          "sales_rmb": 40059724,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9836,6 +9838,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "2:1",
           "road_pattern": "010",
+          "sales_rmb": 40100274,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9852,6 +9855,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "2:1",
           "road_pattern": "212",
+          "sales_rmb": 39540386,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9868,6 +9872,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "1:2",
           "road_pattern": "202",
+          "sales_rmb": 38879506,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9884,6 +9889,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "2:1",
           "road_pattern": "022",
+          "sales_rmb": 42104876,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9900,6 +9906,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "1:2",
           "road_pattern": "221",
+          "sales_rmb": 40584542,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9916,6 +9923,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "022",
+          "sales_rmb": 42122288,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9932,6 +9940,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "100",
+          "sales_rmb": 41610396,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9948,6 +9957,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "1:2",
           "road_pattern": "021",
+          "sales_rmb": 42127546,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9964,6 +9974,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "012",
+          "sales_rmb": 40005600,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9980,6 +9991,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "201",
+          "sales_rmb": 39515302,
           "is_promo": false,
           "limit_note": ""
         },
@@ -9996,6 +10008,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "0:3",
           "road_pattern": "220",
+          "sales_rmb": 42899370,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10012,6 +10025,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "2:1",
           "road_pattern": "110",
+          "sales_rmb": 42175346,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10028,6 +10042,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "2:1",
           "road_pattern": "102",
+          "sales_rmb": 41945828,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10044,6 +10059,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "210",
+          "sales_rmb": 40622142,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10060,6 +10076,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "000",
+          "sales_rmb": 41632870,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10076,6 +10093,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "1:2",
           "road_pattern": "111",
+          "sales_rmb": 40734872,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10092,6 +10110,7 @@
           "prime_ratio": "0:3",
           "edge_ratio": "2:1",
           "road_pattern": "210",
+          "sales_rmb": 41814960,
           "is_promo": false,
           "limit_note": ""
         },
@@ -10108,6 +10127,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "102",
+          "sales_rmb": 42053644,
           "is_promo": false,
           "limit_note": ""
         }
@@ -20018,6 +20038,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "3:0",
           "road_pattern": "220",
+          "sales_rmb": 103736918,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20034,6 +20055,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "1:2",
           "road_pattern": "220",
+          "sales_rmb": 100685690,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20050,6 +20072,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "102",
+          "sales_rmb": 101106456,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20066,6 +20089,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "1:2",
           "road_pattern": "100",
+          "sales_rmb": 99298312,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20082,6 +20106,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "010",
+          "sales_rmb": 96929850,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20098,6 +20123,7 @@
           "prime_ratio": "3:0",
           "edge_ratio": "2:1",
           "road_pattern": "220",
+          "sales_rmb": 107438202,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20114,6 +20140,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "020",
+          "sales_rmb": 104704128,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20130,6 +20157,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "121",
+          "sales_rmb": 102995530,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20146,6 +20174,7 @@
           "prime_ratio": "0:3",
           "edge_ratio": "3:0",
           "road_pattern": "020",
+          "sales_rmb": 103112498,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20162,6 +20191,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "1:2",
           "road_pattern": "010",
+          "sales_rmb": 103276494,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20178,6 +20208,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "0:3",
           "road_pattern": "201",
+          "sales_rmb": 100330214,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20194,6 +20225,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "220",
+          "sales_rmb": 97900474,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20210,6 +20242,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "2:1",
           "road_pattern": "000",
+          "sales_rmb": 107861012,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20226,6 +20259,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "1:2",
           "road_pattern": "112",
+          "sales_rmb": 101967494,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20242,6 +20276,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "0:3",
           "road_pattern": "100",
+          "sales_rmb": 107628906,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20258,6 +20293,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "1:2",
           "road_pattern": "221",
+          "sales_rmb": 104678984,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20274,6 +20310,7 @@
           "prime_ratio": "1:2",
           "edge_ratio": "0:3",
           "road_pattern": "010",
+          "sales_rmb": 106369536,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20290,6 +20327,7 @@
           "prime_ratio": "0:3",
           "edge_ratio": "2:1",
           "road_pattern": "102",
+          "sales_rmb": 104983046,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20306,6 +20344,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "212",
+          "sales_rmb": 103375982,
           "is_promo": false,
           "limit_note": ""
         },
@@ -20322,6 +20361,7 @@
           "prime_ratio": "2:1",
           "edge_ratio": "2:1",
           "road_pattern": "012",
+          "sales_rmb": 106238972,
           "is_promo": false,
           "limit_note": ""
         }
