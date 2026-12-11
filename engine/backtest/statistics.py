@@ -131,3 +131,75 @@ def distribution_quantile(pmf: Sequence[float], q: float) -> int:
         if acc >= q:
             return k
     return len(pmf) - 1
+
+
+def chi2_survival_p(chi2: float, df: int) -> float:
+    """精确卡方上尾 p 值 Q(df/2, chi2/2)（正则不完全 Gamma，纯标准库零依赖）。"""
+    if df <= 0 or chi2 <= 0.0:
+        return 1.0
+    a = df / 2.0
+    x = chi2 / 2.0
+    log_gamma_a = math.lgamma(a)
+
+    if x < a + 1.0:
+        ap = a
+        term = 1.0 / a
+        total = term
+        for _ in range(500):
+            ap += 1.0
+            term *= x / ap
+            total += term
+            if abs(term) < abs(total) * 1e-13:
+                break
+        p_lower = total * math.exp(-x + a * math.log(x) - log_gamma_a)
+        return round(max(0.0, min(1.0, 1.0 - p_lower)), 6)
+
+    tiny = 1e-300
+    b = x + 1.0 - a
+    c = 1.0 / tiny
+    d = 1.0 / b if abs(b) > tiny else 1.0 / tiny
+    h = d
+    for i in range(1, 500):
+        an = -i * (i - a)
+        b += 2.0
+        d = an * d + b
+        if abs(d) < tiny:
+            d = tiny
+        c = b + an / c
+        if abs(c) < tiny:
+            c = tiny
+        d = 1.0 / d
+        delta = d * c
+        h *= delta
+        if abs(delta - 1.0) < 1e-13:
+            break
+    q = math.exp(-x + a * math.log(x) - log_gamma_a) * h
+    return round(max(0.0, min(1.0, q)), 6)
+
+
+def contingency_chi2(
+    pairs: Sequence[Tuple[int, int]],
+    n_rows: int,
+    n_cols: int,
+) -> Tuple[float, int, float]:
+    """计算二维联列表的皮尔逊卡方统计量、自由度与精确上尾 p 值。"""
+    if not pairs:
+        return (0.0, 0, 1.0)
+    table = [[0] * n_cols for _ in range(n_rows)]
+    for r, c in pairs:
+        table[r][c] += 1
+    total = len(pairs)
+    row_sums = [sum(row) for row in table]
+    col_sums = [sum(table[r][c] for r in range(n_rows)) for c in range(n_cols)]
+    active_rows = [r for r in range(n_rows) if row_sums[r] > 0]
+    active_cols = [c for c in range(n_cols) if col_sums[c] > 0]
+    if len(active_rows) < 2 or len(active_cols) < 2:
+        return (0.0, 0, 1.0)
+    chi2 = 0.0
+    for r in active_rows:
+        for c in active_cols:
+            exp = row_sums[r] * col_sums[c] / total
+            if exp > 0.0:
+                chi2 += (table[r][c] - exp) ** 2 / exp
+    df = (len(active_rows) - 1) * (len(active_cols) - 1)
+    return (round(chi2, 4), df, chi2_survival_p(chi2, df))

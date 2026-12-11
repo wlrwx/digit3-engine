@@ -936,6 +936,8 @@
         let resText = '';
         if (e.data_source_available === false) {
           resText = '无数据源，无法计算';
+        } else if (e.subtests_count !== undefined) {
+          resText = `${e.subtests_count} 项卡方子检验 · 多重校正通过 ${e.bonferroni_hits_count} 项 · 前后复现 ${e.replicated_hits_count} 项（最小 p=${e.min_p_value}，${escapeHtml(e.min_p_subtest)}）`;
         } else if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
           resText = `ROI ${(e.net_roi * 100).toFixed(1)}% / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;
         } else if (e.first_half_rate !== undefined) {
@@ -945,9 +947,11 @@
         }
         const baseText = e.data_source_available === false
           ? '—'
-          : (e.mc_random_avg_roi !== undefined
-            ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
-            : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`);
+          : (e.subtests_count !== undefined
+            ? `Bonferroni 阈值 α=${e.bonferroni_alpha}`
+            : (e.mc_random_avg_roi !== undefined
+              ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
+              : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`));
         const dimText = e.stat_verdict
           ? `<br><span class="muted">统计：${escapeHtml(e.stat_verdict)}（p=${e.two_sided_p_value}）· 风险：${escapeHtml(e.risk_verdict)}</span>`
           : '';

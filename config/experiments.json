@@ -28,5 +28,15 @@
     "primary_metrics": ["reversal_hit_rate", "uniform_baseline_rate", "two_sided_binomial_p"],
     "min_sample_issues": 200,
     "promotion_rule": "仅当显著跑赢随机基准（p < 0.01）且扣减成本后正收益才保留；否则证伪留档。"
+  },
+  "EXP-04": {
+    "id": "EXP-04",
+    "name": "高阶位间独立性、形态转移与高销售额联合检验",
+    "lottery": "both_isolated",
+    "freeze_date": "2026-12-11",
+    "hypothesis": "同期百/十/个位独立、全部9组跨期跨位转移独立、和尾/跨度/形态转移独立、组三间隔服从几何分布(p=0.27)、且高销售额期与开奖形态独立",
+    "primary_metrics": ["subtests_count", "bonferroni_hits_count", "replicated_hits_count", "min_p_value"],
+    "min_sample_issues": 200,
+    "promotion_rule": "仅当子项通过 Bonferroni 多重校正（alpha = 0.05/m）且在前后半段独立时间切分窗口均满足 p < 0.05 时进入下一阶段复核；否则证伪留档。"
   }
 }

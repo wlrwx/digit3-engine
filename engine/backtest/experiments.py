@@ -1,4 +1,4 @@
-"""冻结实验模块（EXP-01 / EXP-02 / EXP-03）。
+"""冻结实验模块（EXP-01 / EXP-02 / EXP-03 / EXP-04）。
 
 纪律：判据先冻结、运行中不改标准、失败实验永久留档。
 统计原语统一来自 engine.backtest.statistics，避免多处实现导致口径漂移。
@@ -11,10 +11,18 @@ from typing import Dict, List
 
 from engine.backtest.statistics import (
     binomial_pmf,
+    chi2_survival_p,
     clopper_pearson_ci,
+    contingency_chi2,
     two_sided_binomial_p,
 )
-from engine.prediction.morphology import digit_size, size_half_pack_key
+from engine.prediction.morphology import (
+    combo_group_type,
+    combo_span,
+    combo_sum,
+    digit_size,
+    size_half_pack_key,
+)
 from engine.sources.draw_loader import DrawRecord
 
 # 兼容既有调用方（tests / 外部脚本）的私有名
@@ -316,22 +324,146 @@ def run_exp03_streak3_reversal(draws: List[DrawRecord], min_samples: int = 200) 
     }
 
 
+def _run_higher_order_subtests(draws: List[DrawRecord]) -> List[dict]:
+    """执行 17 项高阶独立性子检验（同期位间、9组跨期跨位、和尾/跨度/形态转移、组三几何间隔、高销量形态）。"""
+    subtests: List[dict] = []
+    pos_names = ("百", "十", "个")
+
+    for i, j in ((0, 1), (1, 2), (0, 2)):
+        pairs = [(d.digits[i], d.digits[j]) for d in draws]
+        c2, df, p = contingency_chi2(pairs, 10, 10)
+        subtests.append({"name": f"同期位间({pos_names[i]}×{pos_names[j]})", "chi2": c2, "df": df, "p": p})
+
+    for i in range(3):
+        for j in range(3):
+            pairs = [(draws[t - 1].digits[i], draws[t].digits[j]) for t in range(1, len(draws))]
+            c2, df, p = contingency_chi2(pairs, 10, 10)
+            subtests.append({"name": f"跨期({pos_names[i]}→{pos_names[j]})", "chi2": c2, "df": df, "p": p})
+
+    tail_pairs = [(combo_sum(draws[t - 1].digits) % 10, combo_sum(draws[t].digits) % 10) for t in range(1, len(draws))]
+    c2, df, p = contingency_chi2(tail_pairs, 10, 10)
+    subtests.append({"name": "和值尾转移", "chi2": c2, "df": df, "p": p})
+
+    def _span_bucket(sp: int) -> int:
+        if sp <= 1:
+            return 0
+        if sp >= 8:
+            return 7
+        return sp - 1
+
+    span_pairs = [(_span_bucket(combo_span(draws[t - 1].digits)), _span_bucket(combo_span(draws[t].digits))) for t in range(1, len(draws))]
+    c2, df, p = contingency_chi2(span_pairs, 8, 8)
+    subtests.append({"name": "跨度转移", "chi2": c2, "df": df, "p": p})
+
+    gt_pairs = [
+        (0 if combo_group_type(draws[t - 1].digits) == "组六" else 1,
+         0 if combo_group_type(draws[t].digits) == "组六" else 1)
+        for t in range(1, len(draws))
+    ]
+    c2, df, p = contingency_chi2(gt_pairs, 2, 2)
+    subtests.append({"name": "形态连出(组六/非组六)", "chi2": c2, "df": df, "p": p})
+
+    zu3_indices = [t for t, d in enumerate(draws) if combo_group_type(d.digits) == "组三"]
+    gaps = [zu3_indices[k] - zu3_indices[k - 1] - 1 for k in range(1, len(zu3_indices))]
+    if len(gaps) >= 20:
+        obs = [0] * 9
+        for g in gaps:
+            obs[min(g, 8)] += 1
+        n_gaps = len(gaps)
+        p0 = 0.27
+        chi2_geo = sum(((obs[k] - n_gaps * ((1.0 - p0) ** k) * p0) ** 2) / (n_gaps * ((1.0 - p0) ** k) * p0) for k in range(8))
+        exp_tail = n_gaps * ((1.0 - p0) ** 8)
+        chi2_geo += ((obs[8] - exp_tail) ** 2) / exp_tail
+        subtests.append({"name": "组三间隔几何拟合", "chi2": round(chi2_geo, 4), "df": 8, "p": chi2_survival_p(chi2_geo, 8)})
+
+    valid_sales = [d for d in draws if d.sales_rmb > 0]
+    if len(valid_sales) >= 50:
+        thresh = sorted(d.sales_rmb for d in valid_sales)[int(len(valid_sales) * 0.8)]
+        sales_pairs = [
+            (1 if d.sales_rmb >= thresh else 0, 0 if combo_group_type(d.digits) == "组六" else 1)
+            for d in valid_sales
+        ]
+        c2, df, p = contingency_chi2(sales_pairs, 2, 2)
+        subtests.append({"name": "高销售额(Top20%)×形态", "chi2": c2, "df": df, "p": p})
+
+    return subtests
+
+
+def run_exp04_higher_order_independence(
+    draws: List[DrawRecord],
+    min_samples: int = 200,
+) -> Dict[str, object]:
+    """EXP-04：高阶位间独立性、跨期转移、组三几何间隔与高销售额形态关联联合检验（Bonferroni + 前后切分）。"""
+    n = len(draws)
+    subtests = _run_higher_order_subtests(draws) if n >= 30 else []
+    m = len(subtests)
+    bonf_alpha = round(0.05 / m, 6) if m > 0 else 0.05
+
+    mid = n // 2
+    half1_p = {s["name"]: s["p"] for s in _run_higher_order_subtests(draws[:mid])} if mid >= 30 else {}
+    half2_p = {s["name"]: s["p"] for s in _run_higher_order_subtests(draws[mid:])} if (n - mid) >= 30 else {}
+
+    nominal_hits = [s for s in subtests if s["p"] < 0.05]
+    bonf_hits = [s for s in subtests if s["p"] < bonf_alpha]
+    replicated_hits = [
+        s for s in bonf_hits
+        if half1_p.get(s["name"], 1.0) < 0.05 and half2_p.get(s["name"], 1.0) < 0.05
+    ]
+    min_item = min(subtests, key=lambda s: s["p"]) if subtests else {"name": "-", "p": 1.0}
+
+    if n < min_samples or m == 0:
+        verdict = "ACCUMULATING"
+        note = f"当前样本 {n} 期，低于高阶联列表检验最小阈值 {min_samples} 期，继续累积中。"
+    elif replicated_hits:
+        verdict = "CANDIDATE_FOR_SPLIT_CHECK"
+        names = ", ".join(s["name"] for s in replicated_hits)
+        note = f"检测到通过 Bonferroni 校正且前后半段均 p<0.05 的高阶偏离：{names}，需进一步独立样本复核。"
+    else:
+        verdict = "REJECTED_NO_EDGE"
+        note = (
+            f"共执行 {m} 项高阶卡方检验（Bonferroni 阈值 α={bonf_alpha}）："
+            f"名义 p<0.05 仅 {len(nominal_hits)} 项，通过多重校正且前后半段复现 0 项"
+            f"（最小 p={min_item['p']}，项：{min_item['name']}），位间/跨期/高销量均独立无信号。"
+        )
+
+    return {
+        "id": "EXP-04",
+        "name": "高阶位间独立性、形态转移与高销售额联合检验",
+        "sample_issues": n,
+        "min_sample_issues": min_samples,
+        "subtests_count": m,
+        "nominal_p05_count": len(nominal_hits),
+        "bonferroni_alpha": bonf_alpha,
+        "bonferroni_hits_count": len(bonf_hits),
+        "replicated_hits_count": len(replicated_hits),
+        "min_p_subtest": min_item["name"],
+        "min_p_value": min_item["p"],
+        "test_method": "exact_chi2_bonferroni",
+        "verdict": verdict,
+        "note": note,
+    }
+
+
 def run_all_experiments(lottery: str, draws: List[DrawRecord], min_samples: int = 200) -> List[dict]:
     results = []
     if lottery == "fc3d":
         results.append(run_exp01_trial_code(draws, min_samples=min_samples))
     results.append(run_exp02_half_pack_chase(draws, min_samples=min_samples))
     results.append(run_exp03_streak3_reversal(draws, min_samples=min_samples))
+    results.append(run_exp04_higher_order_independence(draws, min_samples=min_samples))
     return results
 
 
 __all__ = [
     "binomial_pmf",
+    "chi2_survival_p",
     "clopper_pearson_ci",
+    "contingency_chi2",
     "load_experiments_config",
     "run_all_experiments",
     "run_exp01_trial_code",
     "run_exp02_half_pack_chase",
     "run_exp03_streak3_reversal",
+    "run_exp04_higher_order_independence",
     "two_sided_binomial_p",
 ]

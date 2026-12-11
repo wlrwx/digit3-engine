@@ -10,10 +10,12 @@ from engine.backtest.experiments import (
     run_all_experiments,
     run_exp01_trial_code,
     run_exp02_half_pack_chase,
+    run_exp04_higher_order_independence,
 )
 from engine.backtest.statistics import (
     binomial_pmf,
     binomial_quantile,
+    chi2_survival_p,
     clopper_pearson_ci,
     distribution_quantile,
     poisson_binomial_pmf,
@@ -277,7 +279,7 @@ class TestDigit3Engine(unittest.TestCase):
 
         draws_3d = load_draws(ROOT_DIR, "fc3d")
         exps = run_all_experiments("fc3d", draws_3d, min_samples=200)
-        self.assertEqual(len(exps), 3)
+        self.assertEqual(len(exps), 4)
         exp1 = run_exp01_trial_code(draws_3d, min_samples=200)
         self.assertEqual(exp1["test_method"], "exact_binomial")
         self.assertIn("split_consistent", exp1)
@@ -453,6 +455,20 @@ class TestDigit3Engine(unittest.TestCase):
         fc3d_profiles = {p["profile_id"]: p for p in compute_variance_profiles("fc3d", budget_cap_rmb=20)}
         self.assertIn("fc3d_1d_10x", fc3d_profiles)
         self.assertAlmostEqual(fc3d_profiles["fc3d_1d_10x"]["std_dev_rmb"], 30.0, places=2)
+
+    def test_chi2_survival_and_exp04_higher_order(self) -> None:
+        # 公开标准临界值：chi2(df=1, 3.8415)=0.05, chi2(df=2, 5.9915)=0.05, chi2(df=81, 103.0095)=0.05
+        self.assertAlmostEqual(chi2_survival_p(3.8414588, 1), 0.05, places=4)
+        self.assertAlmostEqual(chi2_survival_p(5.9914645, 2), 0.05, places=4)
+        self.assertAlmostEqual(chi2_survival_p(103.0095, 81), 0.05, places=3)
+
+        for lot in ("pl3", "fc3d"):
+            draws = load_draws(ROOT_DIR, lot)
+            exp4 = run_exp04_higher_order_independence(draws, min_samples=200)
+            self.assertEqual(exp4["id"], "EXP-04")
+            self.assertGreaterEqual(exp4["subtests_count"], 16)
+            self.assertEqual(exp4["test_method"], "exact_chi2_bonferroni")
+            self.assertIn(exp4["verdict"], {"REJECTED_NO_EDGE", "CANDIDATE_FOR_SPLIT_CHECK"})
 
         # 演示数据混入必须被自检拦截
         with tempfile.TemporaryDirectory() as tmp:
