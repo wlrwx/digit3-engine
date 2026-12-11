@@ -1,3 +1,4 @@
+import json
 import shutil
 import tempfile
 import unittest
@@ -8,6 +9,14 @@ from engine.backtest.experiments import (
     _two_sided_binomial_p,
     run_all_experiments,
     run_exp01_trial_code,
+    run_exp02_half_pack_chase,
+)
+from engine.backtest.statistics import (
+    binomial_pmf,
+    binomial_quantile,
+    clopper_pearson_ci,
+    distribution_quantile,
+    poisson_binomial_pmf,
 )
 from engine.backtest.walk_forward import run_walk_forward_backtest
 from engine.build_site import build_site
@@ -28,7 +37,7 @@ from engine.review.ledger import (
     settle_virtual_ledger,
     summarize_ledger_by_play,
 )
-from engine.selfcheck import run_selfcheck
+from engine.selfcheck import check_data_freshness, run_selfcheck, summarize_source_types
 from engine.sources.draw_loader import (
     DrawRecord,
     is_official_source,
@@ -293,6 +302,146 @@ class TestDigit3Engine(unittest.TestCase):
             self.assertTrue(verify_snapshot_integrity(snap))
             snap["strategies"][0]["tickets"] = 999
             self.assertFalse(verify_snapshot_integrity(snap))
+
+    def test_statistics_primitives_match_reference_values(self) -> None:
+        # Clopper-Pearson 精确区间与公开参考值一致
+        lo, hi = clopper_pearson_ci(5, 10)
+        self.assertAlmostEqual(lo, 0.1871, places=3)
+        self.assertAlmostEqual(hi, 0.8129, places=3)
+        self.assertEqual(clopper_pearson_ci(0, 10)[0], 0.0)
+        self.assertEqual(clopper_pearson_ci(10, 10)[1], 1.0)
+
+        # 泊松二项卷积：两次公平硬币 = [0.25, 0.5, 0.25]
+        self.assertEqual(poisson_binomial_pmf([0.5, 0.5]), [0.25, 0.5, 0.25])
+        # 同分布时必须与二项分布一致
+        pb = poisson_binomial_pmf([0.06] * 10)
+        for k in range(11):
+            self.assertAlmostEqual(pb[k], binomial_pmf(k, 10, 0.06), places=12)
+        self.assertEqual(distribution_quantile(pb, 0.0), 0)
+        self.assertEqual(distribution_quantile(pb, 1.0), 10)
+
+        # 精确二项分位数：100 期 6% 命中率的 5% 分位为 2 次
+        self.assertEqual(binomial_quantile(100, 0.06, 0.05), 2)
+
+    def test_walk_forward_reports_band_ci_and_verdict(self) -> None:
+        draws = load_draws(ROOT_DIR, "pl3")
+        wf = run_walk_forward_backtest("pl3", draws, eval_days=30)
+        self.assertEqual(wf["band_quantiles"], [0.05, 0.95])
+        self.assertEqual(wf["primary_play"], "zu6")
+        for pid in ("zhixuan", "hezhi", "dantuo", "zu3", "zu6"):
+            s = wf["play_summaries"][pid]
+            lo, hi = s["hit_rate_ci95"]
+            self.assertLessEqual(lo, s["hit_rate"])
+            self.assertGreaterEqual(hi, s["hit_rate"])
+            band_lo, band_hi = s["random_band_net_rmb"]
+            self.assertLessEqual(band_lo, s["random_expected_net_rmb"])
+            self.assertGreaterEqual(band_hi, s["random_expected_net_rmb"])
+            self.assertEqual(s["within_random_band"], band_lo <= s["net_rmb"] <= band_hi)
+            self.assertIn("vs_random_p_value", s)
+        # 曲线点必须带随机区间（供前端绘制带状图）
+        self.assertIn("cum_random_band", wf["equity_curve"][-1])
+        self.assertLessEqual(
+            wf["equity_curve"][-1]["cum_random_band"]["low"],
+            wf["equity_curve"][-1]["cum_random_band"]["high"],
+        )
+
+    def test_exp01_blocked_without_data_source_and_exp02_dual_verdict(self) -> None:
+        draws_3d = load_draws(ROOT_DIR, "fc3d")
+        exp1 = run_exp01_trial_code(draws_3d)
+        self.assertEqual(exp1["sample_issues"], 0)
+        self.assertFalse(exp1["data_source_available"])
+        self.assertEqual(exp1["verdict"], "BLOCKED_NO_DATA_SOURCE")
+
+        exp2 = run_exp02_half_pack_chase(draws_3d)
+        self.assertIn(exp2["stat_verdict"], {"NO_TRIGGER", "NO_SIGNIFICANT_EDGE", "SIGNIFICANT_POSITIVE", "SIGNIFICANT_NEGATIVE"})
+        self.assertIn(exp2["risk_verdict"], {"HIGH_RISK", "MODERATE_RISK"})
+        self.assertEqual(exp2["theoretical_roi"], -0.48)
+        self.assertIn("two_sided_p_value", exp2)
+
+    def test_tampered_snapshot_is_downgraded_and_blocked_by_selfcheck(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            _copy_config_to_tmp(tmp_root)
+            history_draw = DrawRecord(
+                lottery="pl3", issue="2026329", draw_date="2026-12-09",
+                d1=3, d2=1, d3=1, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=40440390, is_promo=False, limit_note="", source_type="official_verified",
+            )
+            locked_draw = DrawRecord(
+                lottery="pl3", issue="2026330", draw_date="2026-12-10",
+                d1=3, d2=5, d3=7, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=39565384, is_promo=False, limit_note="", source_type="official_verified",
+            )
+            lock_decision_snapshot(
+                tmp_root, "pl3", "2026330",
+                {"plays": {"zu6": {"numbers": ["357"], "tickets_count": 1, "cost_rmb": 2}}},
+            )
+            # 写入最小 draws.csv，保证自检走完整路径（而不是因缺文件提前失败）
+            data_dir = tmp_root / "data" / "pl3"
+            data_dir.mkdir(parents=True, exist_ok=True)
+            (data_dir / "draws.csv").write_text(
+                "issue,draw_date,d1,d2,d3,trial_d1,trial_d2,trial_d3,sales_rmb,is_promo,limit_note,source_type\n"
+                "2026329,2026-12-09,3,1,1,,,,40440390,0,,official_verified\n"
+                "2026330,2026-12-10,3,5,7,,,,39565384,0,,official_verified\n",
+                encoding="utf-8",
+            )
+
+            # 篡改已落盘的锁盘快照
+            snap_path = tmp_root / "data" / "pl3" / "snapshots" / "2026330.json"
+            snap = json.loads(snap_path.read_text(encoding="utf-8"))
+            snap["strategies"]["plays"]["zu6"]["numbers"] = ["999"]
+            snap_path.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
+
+            res = settle_virtual_ledger(tmp_root, "pl3", [history_draw, locked_draw], recent_n=5)
+            self.assertEqual(res["tampered_skipped"], 1)
+            self.assertEqual(res["tampered_issues"], ["2026330"])
+            self.assertEqual(res["settled_locked"], 0)
+
+            rows = load_ledger(tmp_root, "pl3")
+            self.assertEqual(rows[0]["source_mode"], "replay_snapshot_tampered")
+            self.assertEqual(rows[0]["sha256_lock"], "replay_snapshot_tampered")
+
+            by_play = summarize_ledger_by_play(rows)
+            self.assertEqual(by_play["zu6"]["tampered_issues_count"], 1)
+
+            # 自检必须因审计链受损而失败
+            self.assertFalse(run_selfcheck(tmp_root, today=date(2026, 12, 11)))
+
+    def test_selfcheck_freshness_and_source_type_guards(self) -> None:
+        draws = load_draws(ROOT_DIR, "pl3")
+        fresh, days, _ = check_data_freshness(draws, today=date(2026, 12, 11), max_stale_days=3)
+        self.assertTrue(fresh)
+        self.assertEqual(days, 1)
+        stale, days2, _ = check_data_freshness(draws, today=date(2026, 12, 20), max_stale_days=3)
+        self.assertFalse(stale)
+        self.assertEqual(days2, 10)
+
+        counts = summarize_source_types(draws)
+        self.assertEqual(counts, {"official_verified": len(draws)})
+
+        # 演示数据混入必须被自检拦截
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            _copy_config_to_tmp(tmp_root)
+            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            for lot in ("pl3", "fc3d"):
+                lp = tmp_root / "data" / lot / "ledger.csv"
+                if lp.exists():
+                    lp.unlink()
+            csv_path = tmp_root / "data" / "pl3" / "draws.csv"
+            lines = csv_path.read_text(encoding="utf-8").splitlines()
+            lines[1] = lines[1].replace("official_verified", "demo_snapshot")
+            csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            self.assertFalse(run_selfcheck(tmp_root, today=date(2026, 12, 11)))
+
+    def test_fetcher_rejects_future_draw_date(self) -> None:
+        from engine.sources.fetcher import _is_future_date
+
+        self.assertFalse(_is_future_date("2020-01-01"))
+        self.assertFalse(_is_future_date(""))
+        self.assertFalse(_is_future_date("not-a-date"))
+        self.assertTrue(_is_future_date("2999-01-01"))
+
 
 
 if __name__ == "__main__":

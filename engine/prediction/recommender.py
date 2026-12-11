@@ -183,7 +183,7 @@ def generate_recommendations(
             zu3_candidates.append((score, code))
     seen_z3 = set()
     zu3_unique = []
-    for sc, code in sorted(zu3_candidates, key=lambda x: (-x[0], x[1])):
+    for _score, code in sorted(zu3_candidates, key=lambda x: (-x[0], x[1])):
         if code not in seen_z3:
             seen_z3.add(code)
             zu3_unique.append(code)

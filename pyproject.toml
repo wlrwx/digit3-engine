@@ -1,6 +1,6 @@
 [project]
 name = "digit3-engine"
-version = "0.4.0"
+version = "0.5.0"
 description = "体彩排列3与福彩3D概率统计、五大玩法推荐生成、滚动回测与静态工作台"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -10,5 +10,7 @@ line-length = 110
 target-version = "py39"
 
 [tool.ruff.lint]
-select = ["E", "F", "W"]
-ignore = ["E501"]
+# I=import 排序, B=bugbear（常见缺陷）；UP（typing 现代化）暂不启用，避免大面积无关改动
+select = ["E", "F", "W", "I", "B"]
+# B008：RecommenderParams 为 frozen dataclass（不可变），作为默认值是安全的
+ignore = ["E501", "B008"]

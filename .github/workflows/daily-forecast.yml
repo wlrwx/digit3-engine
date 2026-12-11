@@ -61,7 +61,8 @@ jobs:
         run: python -m engine.main --lottery all
 
       - name: Run integrity & risk selfcheck
-        run: python -m engine.selfcheck --fail-on-critical
+        # --fail-on-stale：同步被上游拦截导致数据停更时必须显式失败，避免站点静默冻结
+        run: python -m engine.selfcheck --fail-on-critical --fail-on-stale
 
       - name: Commit and push updated snapshots and web report
         id: commit_push
