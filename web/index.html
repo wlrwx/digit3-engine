@@ -145,14 +145,27 @@
     </div>
 
     <div class="nav-tabs">
-      <button class="tab-btn active" onclick="switchTab('forecast', this)">1. 下期预测与五大玩法推荐</button>
-      <button class="tab-btn" onclick="switchTab('backtest', this)">2. 多窗口滚动回测与调优</button>
-      <button class="tab-btn" onclick="switchTab('workbench', this)">3. 全维度缩水筛选工作台</button>
-      <button class="tab-btn" onclick="switchTab('history', this)">4. 历史开奖、定位遗漏与冻结实验</button>
+      <button class="tab-btn active" id="tab-btn-forecast" onclick="switchTab('forecast', this)">1. 下期预测与五大玩法推荐</button>
+      <button class="tab-btn" id="tab-btn-archive" onclick="switchTab('archive', this)">2. 预测记录与逐期复盘档案</button>
+      <button class="tab-btn" id="tab-btn-backtest" onclick="switchTab('backtest', this)">3. 多窗口滚动回测与调优</button>
+      <button class="tab-btn" id="tab-btn-workbench" onclick="switchTab('workbench', this)">4. 全维度缩水筛选工作台</button>
+      <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history', this)">5. 历史开奖、基线与实验</button>
     </div>
 
     <!-- TAB 1: 下期预测与五大玩法推荐 -->
     <div id="tab-forecast" class="section active">
+      <div class="card" id="latest-settled-card" style="display:none; border-color: rgba(79,140,255,0.45);">
+        <h2>
+          <span id="latest-settled-title">上一期真实锁盘复盘速览</span>
+          <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span class="tag OK" id="latest-settled-lock-tag">SHA-256 核验通过</span>
+            <button class="btn sm" onclick="switchTab('archive', document.getElementById('tab-btn-archive'))">查看完整逐期复盘档案 →</button>
+          </span>
+        </h2>
+        <p id="latest-settled-postmortem" style="margin:4px 0 8px; font-size:13px;"></p>
+        <div class="chips" id="latest-settled-plays-chips"></div>
+      </div>
+
       <div class="grid-3" id="radars-container"></div>
 
       <div class="card">
@@ -198,7 +211,29 @@
       </div>
     </div>
 
-    <!-- TAB 2: 多窗口滚动回测与效果对比 -->
+    <!-- TAB 2: 预测记录与逐期复盘档案（仅真实开奖前锁盘） -->
+    <div id="tab-archive" class="section">
+      <div class="card">
+        <h2>
+          <span>真实开奖前锁盘战绩汇总（不含历史回放 · 按玩法独立核算）</span>
+          <span class="tag OK" id="archive-summary-tag">永久只追加档案</span>
+        </h2>
+        <p class="muted" style="margin:0 0 8px;">此处仅统计<strong>开奖前已落盘并完成 SHA-256 哈希核验</strong>的真实预测期号，绝不混入事后回放，随每日自动运行永久累积。</p>
+        <div class="kpi-row" id="archive-kpis"></div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>玩法（独立账户）</th><th>已复盘锁盘期数</th><th>命中次数</th><th>累计投入</th><th>累计奖金</th><th>净盈亏 (ROI)</th></tr>
+            </thead>
+            <tbody id="archive-per-play-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="archive-records-container"></div>
+    </div>
+
+    <!-- TAB 3: 多窗口滚动回测与效果对比 -->
     <div id="tab-backtest" class="section">
       <div class="card">
         <h2>
@@ -571,6 +606,125 @@
       }).join('');
     }
 
+    function renderForecastArchive(b) {
+      const arch = b.forecast_archive;
+      const latestCard = document.getElementById('latest-settled-card');
+      if (!arch) {
+        if (latestCard) latestCard.style.display = 'none';
+        return;
+      }
+
+      const playOrder = ['zu6', 'dantuo', 'hezhi', 'zhixuan', 'zu3'];
+      const ls = arch.latest_settled;
+      if (ls && ls.actual_draw && ls.postmortem) {
+        latestCard.style.display = '';
+        document.getElementById('latest-settled-title').textContent =
+          `上一期真实锁盘复盘（第 ${ls.issue} 期 · ${ls.actual_draw.draw_date} 开奖 ${ls.actual_draw.code}）`;
+        document.getElementById('latest-settled-lock-tag').textContent =
+          `锁盘 ${ls.locked_at_beijing} · SHA-256 ${String(ls.sha256).slice(0, 10)}...`;
+        document.getElementById('latest-settled-postmortem').textContent = ls.postmortem.summary_text;
+        document.getElementById('latest-settled-plays-chips').innerHTML = playOrder
+          .filter(pid => ls.plays && ls.plays[pid])
+          .map(pid => {
+            const p = ls.plays[pid];
+            const netStr = `${p.net_rmb >= 0 ? '+' : ''}${p.net_rmb}元`;
+            return p.hit
+              ? `<span class="chip hit">${escapeHtml(p.name)}：中 ${escapeHtml(p.hit_code)} (${netStr})</span>`
+              : `<span class="chip">${escapeHtml(p.name)}：未中 (${netStr})</span>`;
+          }).join('');
+      } else {
+        latestCard.style.display = 'none';
+      }
+
+      document.getElementById('archive-summary-tag').textContent =
+        `累计锁盘 ${arch.total_locked_issues} 期 · 已复盘 ${arch.settled_locked_issues} 期 · 待开奖 ${arch.pending_locked_issues} 期`;
+      document.getElementById('archive-kpis').innerHTML = `
+        <div class="kpi"><div class="label">累计铁证锁盘期数</div><div class="val">${arch.total_locked_issues} 期</div></div>
+        <div class="kpi"><div class="label">已开奖真实复盘</div><div class="val">${arch.settled_locked_issues} 期</div></div>
+        <div class="kpi"><div class="label">已锁盘待开奖</div><div class="val">${arch.pending_locked_issues} 期</div></div>
+        <div class="kpi"><div class="label">锁盘哈希完整性</div><div class="val" style="color:${arch.tampered_locked_issues ? 'var(--bad)' : 'var(--good)'}">${arch.tampered_locked_issues ? '异常 ' + arch.tampered_locked_issues + ' 期' : '100% 完整'}</div></div>
+      `;
+
+      const stats = arch.per_play_locked_stats || {};
+      document.getElementById('archive-per-play-tbody').innerHTML = playOrder
+        .filter(pid => stats[pid])
+        .map(pid => {
+          const s = stats[pid];
+          return `
+            <tr>
+              <td><strong>${escapeHtml(s.name)}</strong></td>
+              <td>${s.settled_issues} 期</td>
+              <td>${s.hits} 次</td>
+              <td>${s.total_cost_rmb} 元</td>
+              <td>${s.total_payout_rmb} 元</td>
+              <td>${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</td>
+            </tr>
+          `;
+        }).join('');
+
+      const container = document.getElementById('archive-records-container');
+      const records = arch.records || [];
+      if (!records.length) {
+        container.innerHTML = '<div class="card"><p class="muted" style="margin:0;">暂无开奖前锁盘记录。</p></div>';
+        return;
+      }
+
+      container.innerHTML = records.map(rec => {
+        let statusBadge = '<span class="tag ACCUMULATING">⏳ 已锁盘待开奖</span>';
+        if (rec.status === 'SETTLED') {
+          statusBadge = `<span class="tag OK">✅ 已开奖复盘 · 开奖号 ${escapeHtml(rec.actual_draw.code)}</span>`;
+        } else if (rec.status === 'TAMPERED') {
+          statusBadge = '<span class="tag HIGH">⚠️ 锁盘哈希校验失败</span>';
+        }
+
+        const postmortemHtml = rec.postmortem
+          ? `<div class="banner" style="background:rgba(79,140,255,0.10); border-color:rgba(79,140,255,0.38); color:var(--text); margin-bottom:12px;">
+               <strong>逐期复盘诊断：</strong>${escapeHtml(rec.postmortem.summary_text)}
+             </div>`
+          : `<p class="muted" style="margin:0 0 10px;">该期已在开奖前完成不可变锁盘，等待今晚开奖抓取后自动核验结算。</p>`;
+
+        const playsHtml = playOrder
+          .filter(pid => rec.plays && rec.plays[pid])
+          .map(pid => {
+            const p = rec.plays[pid];
+            let outcomeTag = `<span class="tag">${p.tickets_count}注 / ${p.cost_rmb}元 · 待开奖</span>`;
+            if (p.hit === true) {
+              outcomeTag = `<span class="tag OK">中奖 +${p.payout_rmb}元（净 ${p.net_rmb >= 0 ? '+' : ''}${p.net_rmb}元）</span>`;
+            } else if (p.hit === false) {
+              outcomeTag = `<span class="tag">未中（${p.net_rmb}元）</span>`;
+            }
+            const chips = (p.numbers || []).map(num => {
+              const isHitNum = p.hit_code && num === p.hit_code;
+              return `<span class="chip${isHitNum ? ' hit' : ''}">${escapeHtml(num)}</span>`;
+            }).join('');
+            return `
+              <div class="card" style="background:var(--card-2); margin-bottom:0; padding:12px;">
+                <h2 style="font-size:14px; margin-bottom:6px;">
+                  <span>${escapeHtml(p.name)}</span>
+                  ${outcomeTag}
+                </h2>
+                <div class="chips" style="margin:4px 0 0;">${chips}</div>
+              </div>
+            `;
+          }).join('');
+
+        return `
+          <div class="card">
+            <h2>
+              <span>第 ${escapeHtml(rec.issue)} 期锁盘预测记录${rec.actual_draw ? `（${escapeHtml(rec.actual_draw.draw_date)}）` : ''}</span>
+              <span style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                ${statusBadge}
+                <span class="tag" title="${escapeHtml(rec.sha256)}">SHA-256: ${escapeHtml(String(rec.sha256).slice(0, 12))}...</span>
+              </span>
+            </h2>
+            <p class="muted" style="margin:0 0 10px;">锁盘时间（北京时间）：${escapeHtml(rec.locked_at_beijing)}</p>
+            ${postmortemHtml}
+            <div class="grid-2" style="margin-bottom:0;">${playsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderBudgetGuard(b) {
       const g = b.budget_guard;
       const bar = document.getElementById('budget-guard-bar');
@@ -917,6 +1071,7 @@
       document.getElementById('coverage-filters-chips').innerHTML =
         b.coverage.filters.map(f => `<span class="chip">${escapeHtml(f)}</span>`).join('');
 
+      renderForecastArchive(b);
       renderWalkForward();
       renderTemplates();
       renderPositionStats(b);

@@ -15,6 +15,7 @@ from engine.prediction.stats import (
     compute_uniform_prior,
     summarize_recent_morphology,
 )
+from engine.review.archive import build_forecast_archive
 from engine.review.ledger import (
     compute_monthly_budget_metrics,
     load_ledger,
@@ -227,6 +228,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
         "locked_snapshots_count": len(all_snapshots),
+        "forecast_archive": build_forecast_archive(root_dir, lottery, draws),
         "virtual_ledger": {
             "default_play": "zu6",
             "total_rows": len(ledger_rows),
@@ -250,7 +252,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.6.0",
+        "version": "0.6.1",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {

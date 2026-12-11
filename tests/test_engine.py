@@ -37,6 +37,7 @@ from engine.prediction.morphology import (
     is_tractor,
 )
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
+from engine.review.archive import build_forecast_archive
 from engine.review.ledger import (
     compute_monthly_budget_metrics,
     load_ledger,
@@ -494,6 +495,45 @@ class TestDigit3Engine(unittest.TestCase):
         rb_bad = run_randomness_baseline(corrupted)
         self.assertTrue(rb_bad["anomaly_flag"])
         self.assertEqual(rb_bad["verdict"], "DATA_ANOMALY_WARN")
+
+    def test_forecast_archive_settled_and_pending(self) -> None:
+        for lot in ("pl3", "fc3d"):
+            draws = load_draws(ROOT_DIR, lot)
+            arch = build_forecast_archive(ROOT_DIR, lot, draws)
+            self.assertGreaterEqual(arch["total_locked_issues"], 2)
+            self.assertGreaterEqual(arch["settled_locked_issues"], 1)
+            self.assertGreaterEqual(arch["pending_locked_issues"], 1)
+            self.assertEqual(arch["tampered_locked_issues"], 0)
+            self.assertIsNotNone(arch["latest_settled"])
+            self.assertIn("summary_text", arch["latest_settled"]["postmortem"])
+            # 确认锁盘号码完整未截断（组六必含 10 注）
+            self.assertEqual(len(arch["latest_settled"]["plays"]["zu6"]["numbers"]), 10)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            draw = DrawRecord(
+                lottery="pl3", issue="2026999", draw_date="2026-12-31",
+                d1=3, d2=5, d3=7, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=40000000, is_promo=False, limit_note="", source_type="official_verified",
+            )
+            lock_decision_snapshot(
+                tmp_root,
+                "pl3",
+                "2026999",
+                {
+                    "plays": {
+                        "zhixuan": {"numbers": ["357"], "tickets_count": 1, "cost_rmb": 2},
+                        "zu6": {"numbers": ["357", "124"], "tickets_count": 2, "cost_rmb": 4},
+                    }
+                },
+            )
+            arch_hit = build_forecast_archive(tmp_root, "pl3", [draw])
+            self.assertEqual(arch_hit["settled_locked_issues"], 1)
+            rec = arch_hit["records"][0]
+            self.assertTrue(rec["plays"]["zhixuan"]["hit"])
+            self.assertEqual(rec["plays"]["zhixuan"]["hit_code"], "357")
+            self.assertEqual(rec["plays"]["zhixuan"]["payout_rmb"], 1040)
+            self.assertEqual(rec["postmortem"]["hit_plays_count"], 2)
 
         # 演示数据混入必须被自检拦截
         with tempfile.TemporaryDirectory() as tmp:
