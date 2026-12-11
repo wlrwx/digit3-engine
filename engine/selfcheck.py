@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from engine.backtest.statistics import run_randomness_baseline
 from engine.integrity.lock_chain import verify_snapshot_integrity
 from engine.review.ledger import load_ledger
 from engine.sources.draw_loader import is_official_source, load_draws, load_lottery_configs
@@ -157,6 +158,19 @@ def run_selfcheck(
                 ok = False
         else:
             print(f"[OK] [{lot}] 数据新鲜度：{msg}")
+
+        # 随机性基线探针：Holm 校正后出现极端偏离（<0.001）时发出 WARN，排查抓取错位或脏数据
+        rb = run_randomness_baseline([r.digits for r in draws])
+        if rb["anomaly_flag"]:
+            print(
+                f"[WARN] [{lot}] 随机性基线异常：{rb['min_holm_test']} "
+                f"(Holm p={rb['min_holm_p']})，请核查是否存在抓取错位或重复脏数据。"
+            )
+        else:
+            print(
+                f"[OK] [{lot}] 随机性基线正常（{rb['valid_tests_count']} 项检验，"
+                f"最小 Holm p={rb['min_holm_p']}）。"
+            )
 
         if lot == "pl3" and cfgs[lot]["max_multiplier"] != 99:
             print("[CRITICAL] 排列3 倍投上限配置异常。")

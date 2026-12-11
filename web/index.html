@@ -400,6 +400,22 @@
       </div>
 
       <div class="card">
+        <h2>
+          <span>数据源随机性基线监测（Holm-Bonferroni / BH 多重校正 · 脏数据探针）</span>
+          <span class="tag OK" id="rb-verdict-tag">检测中</span>
+        </h2>
+        <p class="muted" id="rb-note" style="margin:0 0 8px;"></p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr><th>随机性基线子项</th><th>统计量</th><th>原始 p 值</th><th>Holm 校正 p</th><th>BH q 值</th><th>状态</th></tr>
+            </thead>
+            <tbody id="rb-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <h2><span>冻结实验与压力测试账本（精确二项检验 · 先冻结判据不改标准）</span><span class="tag">样本外对照</span></h2>
         <div style="overflow-x:auto;">
           <table>
@@ -930,6 +946,35 @@
         </tr>
       `).join('');
 
+      // Randomness baseline (Holm / BH data-quality probe)
+      const rb = b.randomness_baseline;
+      if (rb) {
+        const rbTag = document.getElementById('rb-verdict-tag');
+        rbTag.textContent = rb.anomaly_flag ? '⚠️ 分布异常告警' : `基线正常（最小 Holm p=${rb.min_holm_p}）`;
+        rbTag.className = 'tag ' + (rb.anomaly_flag ? 'HIGH' : 'OK');
+        document.getElementById('rb-note').textContent = rb.note || '';
+        document.getElementById('rb-tbody').innerHTML = (rb.tests || []).map(t => {
+          const statStr = t.df !== null && t.df !== undefined
+            ? `χ²=${t.stat} (df=${t.df})`
+            : `${t.id.startsWith('runs_') ? 'z' : 'r'}=${t.stat}`;
+          const stBadge = t.status !== 'ok'
+            ? '<span class="tag">样本不足</span>'
+            : (t.p_holm < rb.anomaly_alpha
+              ? '<span class="tag HIGH">显著偏离</span>'
+              : '<span class="tag OK">与随机一致</span>');
+          return `
+            <tr>
+              <td>${escapeHtml(t.name)}</td>
+              <td><code>${escapeHtml(statStr)}</code></td>
+              <td>${Number(t.p).toFixed(4)}</td>
+              <td><strong>${Number(t.p_holm).toFixed(4)}</strong></td>
+              <td class="muted">${Number(t.q_bh).toFixed(4)}</td>
+              <td>${stBadge}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
       // Experiments（不再隐藏样本为 0 的 EXP-01：数据源缺失必须如实展示为 BLOCKED，而非静默消失）
       const visibleExps = b.experiments || [];
       document.getElementById('experiments-tbody').innerHTML = visibleExps.map(e => {
@@ -937,7 +982,7 @@
         if (e.data_source_available === false) {
           resText = '无数据源，无法计算';
         } else if (e.subtests_count !== undefined) {
-          resText = `${e.subtests_count} 项卡方子检验 · 多重校正通过 ${e.bonferroni_hits_count} 项 · 前后复现 ${e.replicated_hits_count} 项（最小 p=${e.min_p_value}，${escapeHtml(e.min_p_subtest)}）`;
+          resText = `${e.subtests_count} 项卡方子检验 · Holm 通过 ${e.holm_hits_count ?? e.bonferroni_hits_count} 项 · 前后复现 ${e.replicated_hits_count} 项（最小 Holm p=${e.min_holm_p ?? e.min_p_value}，${escapeHtml(e.min_p_subtest)}）`;
         } else if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
           resText = `ROI ${(e.net_roi * 100).toFixed(1)}% / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;
         } else if (e.first_half_rate !== undefined) {
@@ -948,7 +993,7 @@
         const baseText = e.data_source_available === false
           ? '—'
           : (e.subtests_count !== undefined
-            ? `Bonferroni 阈值 α=${e.bonferroni_alpha}`
+            ? `Holm-Bonferroni / BH (α=0.05)`
             : (e.mc_random_avg_roi !== undefined
               ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
               : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`));

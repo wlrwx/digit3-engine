@@ -5,7 +5,7 @@
 """
 
 import math
-from typing import List, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 
 def binomial_pmf(k: int, n: int, p: float) -> float:
@@ -203,3 +203,193 @@ def contingency_chi2(
                 chi2 += (table[r][c] - exp) ** 2 / exp
     df = (len(active_rows) - 1) * (len(active_cols) - 1)
     return (round(chi2, 4), df, chi2_survival_p(chi2, df))
+
+
+def holm_bonferroni(pvals: Sequence[float]) -> List[float]:
+    """Holm-Bonferroni 校正后的 p 值（控制 FWER，严格优于静态 Bonferroni，保持原序）。"""
+    m = len(pvals)
+    if m == 0:
+        return []
+    order = sorted(range(m), key=lambda i: pvals[i])
+    adj = [0.0] * m
+    running = 0.0
+    for rank, idx in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * float(pvals[idx])))
+        adj[idx] = round(running, 6)
+    return adj
+
+
+def benjamini_hochberg(pvals: Sequence[float]) -> List[float]:
+    """Benjamini-Hochberg 校正后的 q 值（控制 FDR，保持原序）。"""
+    m = len(pvals)
+    if m == 0:
+        return []
+    order = sorted(range(m), key=lambda i: pvals[i], reverse=True)
+    adj = [0.0] * m
+    running = 1.0
+    for k, idx in enumerate(order):
+        rank = m - k
+        running = min(running, float(pvals[idx]) * m / rank)
+        adj[idx] = round(min(1.0, running), 6)
+    return adj
+
+
+def _norm_two_sided_p(z: float) -> float:
+    return round(min(1.0, max(0.0, math.erfc(abs(z) / math.sqrt(2.0)))), 6)
+
+
+def _sum_theoretical_probs() -> List[float]:
+    counts = [0] * 28
+    for a in range(10):
+        for b in range(10):
+            for c in range(10):
+                counts[a + b + c] += 1
+    return [c / 1000.0 for c in counts]
+
+
+def run_randomness_baseline(
+    digits_seq: Sequence[Tuple[int, int, int]],
+    anomaly_alpha: float = 0.001,
+) -> Dict[str, object]:
+    """开奖序列随机性基线套件（位置均匀性 + 和值拟合 + 游程 + 自相关 + Holm/BH 校正）。
+
+    核心用途：作为数据源质量探针（捕捉爬虫抓错列、重复脏数据），而非寻找“必中规律”。
+    """
+    n = len(digits_seq)
+    checks: List[dict] = []
+
+    # 1. 百/十/个位 0-9 均匀性（卡方 df=9）
+    for pos, (key, label) in enumerate((
+        ("uniform_bai", "百位 0-9 均匀性"),
+        ("uniform_shi", "十位 0-9 均匀性"),
+        ("uniform_ge", "个位 0-9 均匀性"),
+    )):
+        if n < 50:
+            checks.append({"id": key, "name": label, "stat": 0.0, "df": 9, "p": 1.0, "status": "insufficient_data"})
+            continue
+        counts = [0] * 10
+        for d in digits_seq:
+            counts[d[pos]] += 1
+        exp = n / 10.0
+        stat = sum((c - exp) ** 2 / exp for c in counts)
+        checks.append({
+            "id": key,
+            "name": label,
+            "stat": round(stat, 3),
+            "df": 9,
+            "p": chi2_survival_p(stat, 9),
+            "status": "ok",
+        })
+
+    # 2. 和值分布拟合（期望频数 < 5 的相邻档自动合并）
+    probs = _sum_theoretical_probs()
+    obs = [0] * 28
+    for d in digits_seq:
+        obs[d[0] + d[1] + d[2]] += 1
+    bins: List[List[float]] = []
+    cur_o = 0.0
+    cur_e = 0.0
+    for o, p in zip(obs, probs):
+        cur_o += o
+        cur_e += n * p
+        if cur_e >= 5.0:
+            bins.append([cur_o, cur_e])
+            cur_o = 0.0
+            cur_e = 0.0
+    if cur_e > 0.0 and bins:
+        bins[-1][0] += cur_o
+        bins[-1][1] += cur_e
+    if len(bins) >= 2:
+        sum_stat = sum((o - e) ** 2 / e for o, e in bins)
+        sum_df = len(bins) - 1
+        checks.append({
+            "id": "sum_distribution",
+            "name": f"和值分布拟合（合并后 {len(bins)} 桶）",
+            "stat": round(sum_stat, 3),
+            "df": sum_df,
+            "p": chi2_survival_p(sum_stat, sum_df),
+            "status": "ok",
+        })
+    else:
+        checks.append({"id": "sum_distribution", "name": "和值分布拟合", "stat": 0.0, "df": 0, "p": 1.0, "status": "insufficient_data"})
+
+    # 3. Wald-Wolfowitz 游程检验（和值>=14 大小游程 + 和值奇偶游程）
+    sums = [d[0] + d[1] + d[2] for d in digits_seq]
+    for key, label, seq in (
+        ("runs_sum_high", "和值高低游程（>=14）", [1 if s >= 14 else 0 for s in sums]),
+        ("runs_sum_odd", "和值奇偶游程", [s % 2 for s in sums]),
+    ):
+        n1 = sum(seq)
+        n0 = n - n1
+        if n < 20 or n1 == 0 or n0 == 0:
+            checks.append({"id": key, "name": label, "stat": 0.0, "df": None, "p": 1.0, "status": "insufficient_data"})
+            continue
+        runs = 1 + sum(1 for i in range(1, n) if seq[i] != seq[i - 1])
+        mu = 2.0 * n1 * n0 / n + 1.0
+        var = (mu - 1.0) * (mu - 2.0) / (n - 1.0)
+        z = (runs - mu) / math.sqrt(var) if var > 0 else 0.0
+        checks.append({
+            "id": key,
+            "name": label,
+            "stat": round(z, 3),
+            "df": None,
+            "p": _norm_two_sided_p(z),
+            "status": "ok",
+        })
+
+    # 4. 和值序列滞后自相关（lag = 1, 2, 3, 7）
+    mean_s = (sum(sums) / n) if n else 0.0
+    den = sum((s - mean_s) ** 2 for s in sums)
+    for lag in (1, 2, 3, 7):
+        key = f"autocorr_lag{lag}"
+        label = f"和值自相关（Lag-{lag}）"
+        if n <= lag + 20 or den <= 0.0:
+            checks.append({"id": key, "name": label, "stat": 0.0, "df": None, "p": 1.0, "status": "insufficient_data"})
+            continue
+        num = sum((sums[i] - mean_s) * (sums[i + lag] - mean_s) for i in range(n - lag))
+        r = num / den
+        z = r * math.sqrt(n)
+        checks.append({
+            "id": key,
+            "name": label,
+            "stat": round(r, 4),
+            "df": None,
+            "p": _norm_two_sided_p(z),
+            "status": "ok",
+        })
+
+    # 对有效子检验统一做 Holm-Bonferroni（FWER）与 Benjamini-Hochberg（FDR）多重校正
+    valid_indices = [i for i, c in enumerate(checks) if c["status"] == "ok"]
+    raw_ps = [checks[i]["p"] for i in valid_indices]
+    holm_ps = holm_bonferroni(raw_ps)
+    bh_qs = benjamini_hochberg(raw_ps)
+    for idx, hp, bq in zip(valid_indices, holm_ps, bh_qs):
+        checks[idx]["p_holm"] = hp
+        checks[idx]["q_bh"] = bq
+    for c in checks:
+        c.setdefault("p_holm", 1.0)
+        c.setdefault("q_bh", 1.0)
+
+    min_holm_p = min(holm_ps) if holm_ps else 1.0
+    min_item = min(
+        (checks[i] for i in valid_indices),
+        key=lambda c: c["p_holm"],
+        default={"name": "-", "p_holm": 1.0},
+    )
+    anomaly_flag = min_holm_p < anomaly_alpha
+
+    return {
+        "sample_issues": n,
+        "valid_tests_count": len(valid_indices),
+        "anomaly_alpha": anomaly_alpha,
+        "min_holm_p": min_holm_p,
+        "min_holm_test": min_item["name"],
+        "anomaly_flag": anomaly_flag,
+        "verdict": "DATA_ANOMALY_WARN" if anomaly_flag else "CONSISTENT_WITH_UNIFORM",
+        "note": (
+            f"检测到随机性基线显著偏离（{min_item['name']} Holm p={min_holm_p} < {anomaly_alpha}），请优先排查数据源是否抓错列或存在重复脏数据。"
+            if anomaly_flag
+            else f"{len(valid_indices)} 项开奖序列随机性基线经 Holm/BH 校正后均无显著偏离（最小 Holm p={min_holm_p}），未发现脏数据或分布异常。"
+        ),
+        "tests": checks,
+    }

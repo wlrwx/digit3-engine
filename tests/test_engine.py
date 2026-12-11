@@ -1,4 +1,5 @@
 import json
+import random
 import shutil
 import tempfile
 import unittest
@@ -13,12 +14,15 @@ from engine.backtest.experiments import (
     run_exp04_higher_order_independence,
 )
 from engine.backtest.statistics import (
+    benjamini_hochberg,
     binomial_pmf,
     binomial_quantile,
     chi2_survival_p,
     clopper_pearson_ci,
     distribution_quantile,
+    holm_bonferroni,
     poisson_binomial_pmf,
+    run_randomness_baseline,
 )
 from engine.backtest.walk_forward import run_walk_forward_backtest
 from engine.build_site import build_site
@@ -467,8 +471,29 @@ class TestDigit3Engine(unittest.TestCase):
             exp4 = run_exp04_higher_order_independence(draws, min_samples=200)
             self.assertEqual(exp4["id"], "EXP-04")
             self.assertGreaterEqual(exp4["subtests_count"], 16)
-            self.assertEqual(exp4["test_method"], "exact_chi2_bonferroni")
+            self.assertEqual(exp4["test_method"], "exact_chi2_holm_bh")
+            self.assertIn("min_holm_p", exp4)
+            self.assertIn("min_bh_q", exp4)
             self.assertIn(exp4["verdict"], {"REJECTED_NO_EDGE", "CANDIDATE_FOR_SPLIT_CHECK"})
+
+    def test_holm_bh_and_randomness_baseline_probe(self) -> None:
+        self.assertEqual(holm_bonferroni([0.01, 0.04, 0.03]), [0.03, 0.06, 0.06])
+        self.assertEqual(benjamini_hochberg([0.01, 0.04, 0.03]), [0.03, 0.04, 0.04])
+
+        # 真实官方数据应通过随机性基线探针（不误报脏数据）
+        for lot in ("pl3", "fc3d"):
+            draws = load_draws(ROOT_DIR, lot)
+            rb = run_randomness_baseline([d.digits for d in draws])
+            self.assertEqual(rb["valid_tests_count"], 10)
+            self.assertFalse(rb["anomaly_flag"])
+            self.assertEqual(rb["verdict"], "CONSISTENT_WITH_UNIFORM")
+
+        # 模拟严重损坏/重复抓错列的脏数据必须触发异常告警
+        rng = random.Random(2026)
+        corrupted = [(0, rng.randrange(10), rng.randrange(10)) for _ in range(300)]
+        rb_bad = run_randomness_baseline(corrupted)
+        self.assertTrue(rb_bad["anomaly_flag"])
+        self.assertEqual(rb_bad["verdict"], "DATA_ANOMALY_WARN")
 
         # 演示数据混入必须被自检拦截
         with tempfile.TemporaryDirectory() as tmp:

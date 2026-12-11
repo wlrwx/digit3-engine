@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Dict, List
 
 from engine.backtest.statistics import (
+    benjamini_hochberg,
     binomial_pmf,
     chi2_survival_p,
     clopper_pearson_ci,
     contingency_chi2,
+    holm_bonferroni,
     two_sided_binomial_p,
 )
 from engine.prediction.morphology import (
@@ -393,23 +395,32 @@ def run_exp04_higher_order_independence(
     draws: List[DrawRecord],
     min_samples: int = 200,
 ) -> Dict[str, object]:
-    """EXP-04：高阶位间独立性、跨期转移、组三几何间隔与高销售额形态关联联合检验（Bonferroni + 前后切分）。"""
+    """EXP-04：高阶位间独立性、跨期转移、组三几何间隔与高销售额形态关联联合检验（Holm/BH + 前后切分）。"""
     n = len(draws)
     subtests = _run_higher_order_subtests(draws) if n >= 30 else []
     m = len(subtests)
     bonf_alpha = round(0.05 / m, 6) if m > 0 else 0.05
+    sparse_table_warning = n < 500
+
+    raw_ps = [s["p"] for s in subtests]
+    holm_ps = holm_bonferroni(raw_ps)
+    bh_qs = benjamini_hochberg(raw_ps)
+    for s, hp, bq in zip(subtests, holm_ps, bh_qs):
+        s["p_holm"] = hp
+        s["q_bh"] = bq
 
     mid = n // 2
     half1_p = {s["name"]: s["p"] for s in _run_higher_order_subtests(draws[:mid])} if mid >= 30 else {}
     half2_p = {s["name"]: s["p"] for s in _run_higher_order_subtests(draws[mid:])} if (n - mid) >= 30 else {}
 
     nominal_hits = [s for s in subtests if s["p"] < 0.05]
-    bonf_hits = [s for s in subtests if s["p"] < bonf_alpha]
+    holm_hits = [s for s in subtests if s["p_holm"] < 0.05]
     replicated_hits = [
-        s for s in bonf_hits
+        s for s in holm_hits
         if half1_p.get(s["name"], 1.0) < 0.05 and half2_p.get(s["name"], 1.0) < 0.05
     ]
-    min_item = min(subtests, key=lambda s: s["p"]) if subtests else {"name": "-", "p": 1.0}
+    min_item = min(subtests, key=lambda s: s["p_holm"]) if subtests else {"name": "-", "p": 1.0, "p_holm": 1.0, "q_bh": 1.0}
+    sparse_note = "（注：当前样本 <500，10×10 联列表单格期望频数 <5，卡方近似仅供参考）" if sparse_table_warning else ""
 
     if n < min_samples or m == 0:
         verdict = "ACCUMULATING"
@@ -417,13 +428,13 @@ def run_exp04_higher_order_independence(
     elif replicated_hits:
         verdict = "CANDIDATE_FOR_SPLIT_CHECK"
         names = ", ".join(s["name"] for s in replicated_hits)
-        note = f"检测到通过 Bonferroni 校正且前后半段均 p<0.05 的高阶偏离：{names}，需进一步独立样本复核。"
+        note = f"检测到通过 Holm-Bonferroni 校正（<0.05）且前后半段均 p<0.05 的高阶偏离：{names}，需进一步独立样本复核。{sparse_note}"
     else:
         verdict = "REJECTED_NO_EDGE"
         note = (
-            f"共执行 {m} 项高阶卡方检验（Bonferroni 阈值 α={bonf_alpha}）："
-            f"名义 p<0.05 仅 {len(nominal_hits)} 项，通过多重校正且前后半段复现 0 项"
-            f"（最小 p={min_item['p']}，项：{min_item['name']}），位间/跨期/高销量均独立无信号。"
+            f"共执行 {m} 项高阶卡方检验（Holm-Bonferroni / BH 校正）："
+            f"名义 p<0.05 仅 {len(nominal_hits)} 项，Holm 校正通过 {len(holm_hits)} 项、前后半段复现 0 项"
+            f"（最小 Holm p={min_item['p_holm']} / BH q={min_item['q_bh']}，项：{min_item['name']}），位间/跨期/高销量均独立无信号。{sparse_note}"
         )
 
     return {
@@ -434,11 +445,15 @@ def run_exp04_higher_order_independence(
         "subtests_count": m,
         "nominal_p05_count": len(nominal_hits),
         "bonferroni_alpha": bonf_alpha,
-        "bonferroni_hits_count": len(bonf_hits),
+        "bonferroni_hits_count": len(holm_hits),
+        "holm_hits_count": len(holm_hits),
         "replicated_hits_count": len(replicated_hits),
         "min_p_subtest": min_item["name"],
         "min_p_value": min_item["p"],
-        "test_method": "exact_chi2_bonferroni",
+        "min_holm_p": min_item["p_holm"],
+        "min_bh_q": min_item["q_bh"],
+        "sparse_table_warning": sparse_table_warning,
+        "test_method": "exact_chi2_holm_bh",
         "verdict": verdict,
         "note": note,
     }
@@ -455,10 +470,12 @@ def run_all_experiments(lottery: str, draws: List[DrawRecord], min_samples: int 
 
 
 __all__ = [
+    "benjamini_hochberg",
     "binomial_pmf",
     "chi2_survival_p",
     "clopper_pearson_ci",
     "contingency_chi2",
+    "holm_bonferroni",
     "load_experiments_config",
     "run_all_experiments",
     "run_exp01_trial_code",

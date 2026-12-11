@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Dict
 
 from engine.backtest.experiments import run_all_experiments
+from engine.backtest.statistics import run_randomness_baseline
 from engine.backtest.walk_forward import run_walk_forward_backtest
 from engine.integrity.lock_chain import list_snapshots, lock_decision_snapshot
 from engine.prediction.morphology import classify_combo, filter_combos
@@ -222,6 +223,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             budget_cap_rmb=int(params.budget_cap_rmb),
         ),
         "budget_guard": budget_check,
+        "randomness_baseline": run_randomness_baseline([d.digits for d in draws]),
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
         "locked_snapshots_count": len(all_snapshots),
@@ -248,7 +250,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.5.1",
+        "version": "0.6.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {
