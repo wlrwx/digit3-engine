@@ -15,3 +15,6 @@ venv/
 # Local runtime artifacts
 *.log
 tmp/
+
+# 构建产物：由 engine.main 生成，仅作为 Pages artifact 上传，不入库
+web/data/latest.json

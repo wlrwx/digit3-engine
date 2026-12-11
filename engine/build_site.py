@@ -127,7 +127,6 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             fc3d_hezhi_prizes=fc3d_hezhi_prizes,
             max_daily_rows=20,
         )
-    walk_forward = wf_windows["10"]
 
     # 将下期五大玩法具体推荐号纳入 SHA-256 锁盘快照
     snapshot = lock_decision_snapshot(
@@ -156,9 +155,11 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         reference_date_str=draws[-1].draw_date if draws else None,
         primary_play_id="zu6",
     )
+    # 传入主力参考玩法（组六）的实际单期成本，而非预算上限——否则该检查永远通过
+    primary_cost_rmb = int(next_forecast["plays"]["zu6"]["cost_rmb"])
     budget_check = check_budget_guard(
         lottery=lottery,
-        cost_rmb=int(params.budget_cap_rmb),
+        cost_rmb=primary_cost_rmb,
         multiplier=1,
         consecutive_misses=int(budget_metrics["consecutive_misses"]),
         month_loss_rmb=int(budget_metrics["month_loss_rmb"]),
@@ -190,6 +191,10 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         })
 
     source_type = draws[-1].source_type if draws else "empty"
+    source_type_counts: Dict[str, int] = {}
+    for d in draws:
+        key = (d.source_type or "unknown").strip()
+        source_type_counts[key] = source_type_counts.get(key, 0) + 1
     all_snapshots = list_snapshots(root_dir, lottery)
 
     return {
@@ -197,14 +202,15 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "coverage": COVERAGE_CHECKLIST,
         "sample_count": len(draws),
         "data_source_type": source_type,
-        "is_official_data": is_official_source(source_type),
+        "source_type_counts": source_type_counts,
+        "is_official_data": is_official_source(source_type)
+        and all(is_official_source(k) for k in source_type_counts),
         "uniform_prior": compute_uniform_prior(),
         "recent_morphology": summarize_recent_morphology(draws, window=30),
         "position_stats_100": compute_position_stats(draws, window=100),
         "half_pack_missing": half_pack_missing,
         "radars": radars,
         "next_forecast": next_forecast,
-        "walk_forward_backtest": walk_forward,
         "walk_forward_windows": wf_windows,
         "play_templates": list_all_templates(
             promo_uplift_zhixuan=int(uplift.get("zhixuan", 0)),
@@ -238,7 +244,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {
@@ -249,6 +255,7 @@ def build_site(root_dir: Path) -> Path:
     out_dir = root_dir / "web" / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "latest.json"
+    # 构建产物使用紧凑序列化：体积约为 indent=2 的一半，页面加载更快
     with out_path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     return out_path

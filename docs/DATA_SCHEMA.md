@@ -1,27 +1,57 @@
 # 数据快照与只追加账本规范（Data & Ledger Schema）
 
 沿用无数据库架构（CSV / JSON + Git 版本化），保证可审计与零串味。
+**本文件描述的字段必须与 `engine/review/ledger.py` 的 `LEDGER_HEADER` 及 `engine/sources/fetcher.py` 的 `CSV_HEADER` 保持一致**，改代码时同步改这里。
 
 ## 1. 原始开奖真值快照
 - 路径：`data/pl3/draws.csv` 与 `data/fc3d/draws.csv`
-- 写入原则：**Append-Only（只追加，不修改历史行）**
+- 写入原则：**Append-Only（只追加，不修改历史行）**，合并后按期号严格升序原子落盘
 
 | 字段名 | 类型 | 适用彩种 | 说明 |
 | :--- | :--- | :--- | :--- |
-| `issue` | string | 共有 | 期号（如 `2026300`），唯一主键，严格升序 |
-| `draw_date` | string | 共有 | 开奖日期 `YYYY-MM-DD` |
+| `issue` | string | 共有 | 期号（统一规范为 7 位 `YYYYNNN`，如 `2026300`），唯一主键，严格升序 |
+| `draw_date` | string | 共有 | 开奖日期 `YYYY-MM-DD`，必须随期号单调不减 |
 | `d1` / `d2` / `d3` | int | 共有 | 百位、十位、个位开奖数字（0–9） |
-| `trial_d1` / `trial_d2` / `trial_d3` | int/empty | 仅 3D | 官方试机号（排列3为空） |
+| `trial_d1` / `trial_d2` / `trial_d3` | int/empty | 仅 3D | 试机号（排列3为空）。**注意：福彩官网接口与 500.com 辅源均不提供该字段，当前恒为空** |
 | `sales_rmb` | int | 共有 | 当期全国销售额（元） |
 | `is_promo` | int (0/1) | 共有 | 是否处于官方派奖期 |
 | `limit_note` | string | 共有 | 官方限号提示（无则留空） |
-| `source_type` | string | 共有 | `official` 或 `demo_snapshot` |
+| `source_type` | string | 共有 | 见下表 |
+
+### `source_type` 取值与含义
+
+| 取值 | 含义 | 自检策略 |
+| :--- | :--- | :--- |
+| `official_verified` | 官方主源 + 500.com 辅源**双源交叉核验一致** | 正常 |
+| `official_sporttery` / `official_cwl` | 单源模式下的官方主源原始标注 | 正常 |
+| `official_sporttery_single` / `official_cwl_single` | 辅源不可达，仅官方主源入库（**未经交叉核验**） | `[WARN]` |
+| `official_500_fallback` | 官方主源不可达，降级使用 500.com（**未经交叉核验**） | `[WARN]` |
+| `demo_snapshot` | 演示数据 | `[CRITICAL]`，禁止参与结算与展示 |
 
 ## 2. 决策锁盘快照（开奖前生成）
 - 路径：`data/<lottery>/snapshots/<issue>.json`
-- 核心字段：`lottery`、`issue`、`locked_at_utc`、`strategies`（各策略选号范围、注数、预算校验状态）、`sha256`（对选号集合与配置做哈希锁定）。
+- 核心字段：`lottery`、`target_issue`、`locked_at_utc`、`strategies`（`radars` + `plays` 五大玩法的具体号码/注数/成本）、`sha256`（对 `lottery + target_issue + strategies` 做哈希锁定）。
+- 完整性：`verify_snapshot_integrity()` 复算哈希；**校验失败的快照一律不采信**，该期降级为回放并在账本标注 `replay_snapshot_tampered`，同时 `engine.selfcheck` 以 CRITICAL 让流程失败。
 
-## 3. Shadow 虚拟结算账本
+## 3. 虚拟结算账本（按玩法独立核算）
 - 路径：`data/<lottery>/ledger.csv`
-- 字段：`issue`, `strategy_id`, `tickets_count`, `cost_rmb`, `hit`, `payout_rmb`, `net_rmb`, `baseline_random_net_rmb`, `sha256_lock`, `settled_at_utc`
-- 结算原则：**幂等结算**——同一 `(issue, strategy_id)` 已结算则跳过，绝不重复记账。
+- 字段（与 `LEDGER_HEADER` 完全一致）：
+
+| 字段 | 说明 |
+| :--- | :--- |
+| `issue` / `draw_date` / `draw_code` | 结算期号、开奖日期、实际开奖号 |
+| `play_id` | 玩法标识：`zu6` / `dantuo` / `hezhi` / `zhixuan` / `zu3` |
+| `strategy_id` / `strategy_name` | 固定为 `model_<play_id>` 及其展示名（历史 `shadow_*` 假策略行会被自检拦截） |
+| `source_mode` | `locked_snapshot`（开奖前真实锁盘）/ `walk_forward_replay`（严格无未来函数回放）/ `replay_snapshot_tampered`（锁盘被篡改后的降级回放） |
+| `picked_numbers` | 当期实际虚拟投注号码摘要 |
+| `tickets_count` / `cost_rmb` | 注数与单期成本（自检强制 ≤ 20 元预算锁） |
+| `hit` / `payout_rmb` / `net_rmb` | 命中标记、奖金、净盈亏 |
+| `expected_random_net_rmb` | 同等注数**理论**随机期望净盈亏（非单次随机抽签） |
+| `sha256_lock` | 锁盘指纹；回放行标注 `replay_no_prelock` 或 `replay_snapshot_tampered` |
+| `settled_at_utc` | 结算时间（UTC） |
+
+- 结算原则：**幂等结算**——同一 `(issue, play_id)` 已结算则跳过，绝不重复记账；若后续发现真实开奖前锁盘，会把已有回放行**升级**为 `locked_snapshot`。
+
+## 4. 构建产物（不入库）
+- `web/data/latest.json`：由 `python -m engine.main` 生成，**已加入 `.gitignore`**，仅作为 GitHub Pages artifact 上传。
+- 因此本地预览前必须先跑一次 `python -m engine.main`，否则页面会因为 `fetch('./data/latest.json')` 失败而提示。

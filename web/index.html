@@ -80,6 +80,7 @@
       color: #fca5a5; border-color: rgba(239,68,68,0.5);
     }
     .tag.ACCUMULATING, .tag.WARN { color: #fde68a; border-color: rgba(245,158,11,0.5); }
+    .tag.BLOCKED_NO_DATA_SOURCE { color: #cbd5e1; border-color: rgba(148,163,184,0.6); }
     .muted { color: var(--muted); font-size: 13px; }
     .kpi-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; margin-bottom: 10px; }
     .kpi { background: var(--card-2); padding: 10px 14px; border-radius: 8px; flex: 1; min-width: 120px; }
@@ -160,6 +161,7 @@
           <span class="tag OK" id="forecast-lock-tag">SHA-256 已锁盘</span>
         </h2>
         <p class="muted" id="budget-allocation-note" style="margin:0 0 8px;"></p>
+        <div class="guard-bar blocked" id="plays-budget-warning" style="display:none; margin-bottom:10px;"></div>
         <div class="kpi-row" id="forecast-overview-kpis"></div>
         <div class="grid-2" id="plays-cards-container" style="margin-top:12px; margin-bottom:0;"></div>
       </div>
@@ -197,8 +199,9 @@
           <table>
             <thead>
               <tr>
-                <th>玩法</th><th>验证期数</th><th>命中次数</th><th>实测命中率 / 理论率</th>
-                <th>累计投入</th><th>累计奖金</th><th>策略净盈亏 (ROI)</th><th>随机理论期望净盈亏</th>
+                <th>玩法</th><th>验证期数</th><th>命中次数</th><th>实测命中率 (95% 置信区间) / 理论率</th>
+                <th>累计投入</th><th>累计奖金</th><th>策略净盈亏 (ROI)</th>
+                <th>随机理论期望净盈亏</th><th>随机 5%~95% 区间</th><th>结论</th>
               </tr>
             </thead>
             <tbody id="wf-summary-tbody"></tbody>
@@ -506,9 +509,12 @@
       `;
       document.getElementById('ledger-tbody').innerHTML = (s.recent_rows || []).map(r => {
         const isLocked = r.source_mode === 'locked_snapshot';
+        const isTampered = r.source_mode === 'replay_snapshot_tampered';
         const srcBadge = isLocked
           ? '<span class="tag OK">✅ 真实锁盘</span>'
-          : '<span class="tag">历史回放</span>';
+          : (isTampered
+            ? '<span class="tag HIGH">⚠️ 快照被篡改·已降级回放</span>'
+            : '<span class="tag">历史回放</span>');
         const lockShort = isLocked && String(r.sha256_lock || '').length > 16
           ? String(r.sha256_lock).slice(0, 12) + '...'
           : (isLocked ? String(r.sha256_lock || '-') : '-');
@@ -551,8 +557,9 @@
     function renderWalkForward() {
       if (!APP_DATA) return;
       const b = APP_DATA.lotteries[CURRENT_LOTTERY];
-      const windows = b.walk_forward_windows || { '10': b.walk_forward_backtest };
-      const wf = windows[CURRENT_WF_WINDOW] || b.walk_forward_backtest;
+      const windows = b.walk_forward_windows || {};
+      const wf = windows[CURRENT_WF_WINDOW];
+      if (!wf) return;
       const playOrder = ['zhixuan', 'hezhi', 'dantuo', 'zu3', 'zu6'];
 
       document.getElementById('wf-summary-title').textContent =
@@ -564,16 +571,24 @@
 
       document.getElementById('wf-summary-tbody').innerHTML = playOrder.map(pid => {
         const s = wf.play_summaries[pid];
+        const ci = s.hit_rate_ci95 || [0, 1];
+        const band = s.random_band_net_rmb || [0, 0];
+        const within = s.within_random_band !== false;
+        const verdict = within
+          ? `<span class="tag OK">与随机无异</span>`
+          : `<span class="tag HIGH">超出随机区间</span>`;
         return `
           <tr>
             <td>${escapeHtml(s.name)}</td>
             <td>${s.days} 期</td>
             <td>${s.hits} 次</td>
-            <td>${(s.hit_rate * 100).toFixed(1)}% / ${(s.theoretical_hit_prob * 100).toFixed(2)}%</td>
+            <td>${(s.hit_rate * 100).toFixed(1)}% (${(ci[0] * 100).toFixed(1)}%~${(ci[1] * 100).toFixed(1)}%) / ${(s.theoretical_hit_prob * 100).toFixed(2)}%</td>
             <td>${s.total_cost_rmb} 元</td>
             <td>${s.total_payout_rmb} 元</td>
             <td>${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</td>
             <td>${s.random_expected_net_rmb >= 0 ? '+' : ''}${s.random_expected_net_rmb} 元 (${(s.random_expected_roi * 100).toFixed(1)}%)</td>
+            <td class="muted">${band[0]} ~ ${band[1]} 元</td>
+            <td>${verdict}<br><span class="muted">p=${s.vs_random_p_value}</span></td>
           </tr>
         `;
       }).join('');
@@ -630,7 +645,7 @@
 
       legendEl.innerHTML = series.map(s =>
         `<span><i class="dot" style="background:${s.color};"></i>${escapeHtml(s.label)}</span>`
-      ).join('');
+      ).join('') + '<span><i class="dot" style="background:#94a3b8; opacity:0.35;"></i>随机 5%~95% 区间(组六)</span>';
 
       let minY = 0;
       let maxY = 0;
@@ -641,6 +656,10 @@
           if (v < minY) minY = v;
           if (v > maxY) maxY = v;
         });
+        if (pt.cum_random_band) {
+          if (pt.cum_random_band.low < minY) minY = pt.cum_random_band.low;
+          if (pt.cum_random_band.high > maxY) maxY = pt.cum_random_band.high;
+        }
       });
       const padY = Math.max(20, (maxY - minY) * 0.12);
       minY -= padY;
@@ -659,6 +678,18 @@
         return `<polyline fill="none" stroke="${s.color}" stroke-width="${s.dashed ? 1.6 : 2}" ${dash} points="${pts}" />`;
       }).join('');
 
+      // 随机 5%~95% 区间（精确泊松二项分位，非单条随机路径）
+      const bandUpper = [];
+      const bandLower = [];
+      curve.forEach((pt, i) => {
+        if (!pt.cum_random_band) return;
+        bandUpper.push(`${xOf(i).toFixed(1)},${yOf(pt.cum_random_band.high).toFixed(1)}`);
+        bandLower.unshift(`${xOf(i).toFixed(1)},${yOf(pt.cum_random_band.low).toFixed(1)}`);
+      });
+      const bandPolygon = bandUpper.length
+        ? `<polygon points="${bandUpper.concat(bandLower).join(' ')}" fill="#94a3b8" fill-opacity="0.16" stroke="none" />`
+        : '';
+
       svgEl.innerHTML = `
         <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; max-height:220px; display:block;">
           <line x1="${left}" y1="${zeroY.toFixed(1)}" x2="${W - right}" y2="${zeroY.toFixed(1)}" stroke="#3b4d82" stroke-width="1" stroke-dasharray="3,3" />
@@ -667,6 +698,7 @@
           <text x="${left - 6}" y="${(H - bottom).toFixed(1)}" fill="#93a4d4" font-size="11" text-anchor="end">${Math.round(minY)}元</text>
           <text x="${left}" y="${H - 6}" fill="#93a4d4" font-size="11" text-anchor="start">${escapeHtml(curve[0].issue)}</text>
           <text x="${W - right}" y="${H - 6}" fill="#93a4d4" font-size="11" text-anchor="end">${escapeHtml(curve[curve.length - 1].issue)}</text>
+          ${bandPolygon}
           ${paths}
         </svg>
       `;
@@ -746,9 +778,18 @@
         `${cfg.name}（${cfg.issuer}）· 已累积 ${b.sample_count} 期${latestSalesStr} · 倍投上限 ${cfg.max_multiplier} 倍 · 多期上限 ${cfg.max_multi_issue} 期`;
 
       const isOfficial = Boolean(b.is_official_data) || String(b.data_source_type || '').startsWith('official');
+      const srcCounts = b.source_type_counts || {};
+      const srcKeys = Object.keys(srcCounts);
+      const degradedKeys = srcKeys.filter(k => /_single|fallback/.test(k));
+      const srcSummary = srcKeys.map(k => `${k}×${srcCounts[k]}`).join(' / ');
       const srcTag = document.getElementById('source-tag');
-      srcTag.textContent = isOfficial ? `官方真值快照 (${b.data_source_type})` : '演示基准快照 (demo_snapshot)';
-      srcTag.className = 'tag ' + (isOfficial ? 'OK' : 'WARN');
+      srcTag.textContent = isOfficial
+        ? `官方真值快照（${srcSummary || b.data_source_type}）`
+        : '演示基准快照 (demo_snapshot)';
+      srcTag.className = 'tag ' + (!isOfficial ? 'WARN' : (degradedKeys.length ? 'WARN' : 'OK'));
+      srcTag.title = degradedKeys.length
+        ? '存在未经双源交叉核验的单源降级数据，请留意'
+        : '全部期号均通过双源交叉核验';
 
       const hasTrialData = Boolean(cfg.has_trial_code && (b.recent_draws || []).some(d => d.trial_code));
       document.getElementById('th-trial').style.display = hasTrialData ? '' : 'none';
@@ -770,6 +811,14 @@
       document.getElementById('forecast-title').textContent =
         `第 ${fc.target_issue} 期预测结果与五大玩法推荐号码（基于前 ${fc.history_issues_used} 期）`;
       document.getElementById('budget-allocation-note').textContent = fc.budget_allocation_note || '';
+      const totalAllPlays = Number(fc.total_all_plays_cost_rmb || 0);
+      const warnEl = document.getElementById('plays-budget-warning');
+      if (totalAllPlays > 20) {
+        warnEl.style.display = '';
+        warnEl.innerHTML = `<span>⚠️ 以下五大玩法若同时购买，单期合计 <strong>${totalAllPlays} 元</strong>，是 20 元预算锁的 ${(totalAllPlays / 20).toFixed(1)} 倍。<strong>只能择一参考</strong>，切勿叠加满配。</span><span class="tag CIRCUIT_BREAKER_TRIGGERED">超出预算锁</span>`;
+      } else {
+        warnEl.style.display = 'none';
+      }
       document.getElementById('forecast-overview-kpis').innerHTML = `
         <div class="kpi"><div class="label">百位参考前3码</div><div class="val">${fc.position_top3['百位'].join(' / ')}</div></div>
         <div class="kpi"><div class="label">十位参考前3码</div><div class="val">${fc.position_top3['十位'].join(' / ')}</div></div>
@@ -844,26 +893,33 @@
         </tr>
       `).join('');
 
-      // Experiments（当试机号样本为 0 时自动隐藏 EXP-01，避免空占位）
-      const visibleExps = (b.experiments || []).filter(e => !(e.id === 'EXP-01' && e.sample_issues === 0));
+      // Experiments（不再隐藏样本为 0 的 EXP-01：数据源缺失必须如实展示为 BLOCKED，而非静默消失）
+      const visibleExps = b.experiments || [];
       document.getElementById('experiments-tbody').innerHTML = visibleExps.map(e => {
         let resText = '';
-        if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
+        if (e.data_source_available === false) {
+          resText = '无数据源，无法计算';
+        } else if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
           resText = `ROI ${(e.net_roi * 100).toFixed(1)}% / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;
         } else if (e.first_half_rate !== undefined) {
           resText = `命中率 ${(e.hit_rate * 100).toFixed(2)}% (精确p=${e.two_sided_p_value}) · 前/后窗 ${(e.first_half_rate * 100).toFixed(1)}%/${(e.second_half_rate * 100).toFixed(1)}%`;
         } else {
           resText = `命中率 ${(e.hit_rate * 100).toFixed(2)}% (精确p=${e.two_sided_p_value}) / ROI ${(e.net_roi * 100).toFixed(1)}%`;
         }
-        const baseText = e.mc_random_avg_roi !== undefined
-          ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
-          : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`;
+        const baseText = e.data_source_available === false
+          ? '—'
+          : (e.mc_random_avg_roi !== undefined
+            ? `蒙特卡洛均值 ${(e.mc_random_avg_roi * 100).toFixed(1)}%`
+            : `均匀基准 ${(e.uniform_baseline_rate * 100).toFixed(2)}%`);
+        const dimText = e.stat_verdict
+          ? `<br><span class="muted">统计：${escapeHtml(e.stat_verdict)}（p=${e.two_sided_p_value}）· 风险：${escapeHtml(e.risk_verdict)}</span>`
+          : '';
         return `
           <tr>
             <td><code>${escapeHtml(e.id)}</code></td>
             <td>${escapeHtml(e.name)}</td>
             <td>${e.sample_issues} / ${e.min_sample_issues}</td>
-            <td>${resText}</td>
+            <td>${resText}${dimText}</td>
             <td>${baseText}</td>
             <td><span class="tag ${escapeHtml(e.verdict)}">${escapeHtml(e.verdict)}</span></td>
             <td class="muted">${escapeHtml(e.note)}</td>

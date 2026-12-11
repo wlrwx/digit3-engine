@@ -1,11 +1,31 @@
+"""冻结实验模块（EXP-01 / EXP-02 / EXP-03）。
+
+纪律：判据先冻结、运行中不改标准、失败实验永久留档。
+统计原语统一来自 engine.backtest.statistics，避免多处实现导致口径漂移。
+"""
+
 import json
-import math
 import random
 from pathlib import Path
 from typing import Dict, List
 
+from engine.backtest.statistics import (
+    binomial_pmf,
+    clopper_pearson_ci,
+    two_sided_binomial_p,
+)
 from engine.prediction.morphology import digit_size, size_half_pack_key
 from engine.sources.draw_loader import DrawRecord
+
+# 兼容既有调用方（tests / 外部脚本）的私有名
+_two_sided_binomial_p = two_sided_binomial_p
+
+# EXP-02 使用的 1/8 大小半包参数（单期 125 注直选 = 250 元，命中 1040 元）
+HALF_PACK_TICKETS = 125
+HALF_PACK_COST_RMB = 250
+HALF_PACK_PRIZE_RMB = 1040
+HALF_PACK_HIT_PROB = 0.125
+HALF_PACK_THEORETICAL_ROI = round(HALF_PACK_HIT_PROB * HALF_PACK_PRIZE_RMB / HALF_PACK_COST_RMB - 1.0, 4)
 
 
 def load_experiments_config(root_dir: Path) -> dict:
@@ -13,34 +33,13 @@ def load_experiments_config(root_dir: Path) -> dict:
         return json.load(f)
 
 
-def _binomial_pmf(k: int, n: int, p0: float) -> float:
-    if p0 <= 0.0:
-        return 1.0 if k == 0 else 0.0
-    if p0 >= 1.0:
-        return 1.0 if k == n else 0.0
-    log_c = math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
-    log_p = log_c + k * math.log(p0) + (n - k) * math.log(1.0 - p0)
-    return math.exp(log_p)
-
-
-def _two_sided_binomial_p(k: int, n: int, p0: float) -> float:
-    """精确双侧二项检验（Exact Binomial Test，对数阶乘避免溢出，零外部依赖）。"""
-    if n <= 0:
-        return 1.0
-    if not (0.0 < p0 < 1.0):
-        return 1.0
-    p_obs = _binomial_pmf(k, n, p0)
-    tol = 1e-12
-    total = 0.0
-    for i in range(n + 1):
-        pi = _binomial_pmf(i, n, p0)
-        if pi <= p_obs + tol:
-            total += pi
-    return round(min(1.0, total), 6)
-
-
 def run_exp01_trial_code(draws: List[DrawRecord], min_samples: int = 200) -> Dict[str, object]:
-    """EXP-01：检验福彩3D官方试机号与正选号是否存在超越随机先验的重现率，并校验前后半段方向一致性。"""
+    """EXP-01：检验福彩3D官方试机号与正选号是否存在超越随机先验的重现率，并校验前后半段方向一致性。
+
+    数据源说明：福彩官网 findDrawNotice 接口与 500.com 历史表格均不返回试机号字段，
+    因此在未接入第三方试机号源之前，本实验处于 BLOCKED_NO_DATA_SOURCE（无法启动）状态，
+    不再以 ACCUMULATING 伪装成"正在累积样本"。
+    """
     valid = [r for r in draws if r.trial_digits is not None]
     n = len(valid)
 
@@ -53,13 +52,37 @@ def run_exp01_trial_code(draws: List[DrawRecord], min_samples: int = 200) -> Dic
                 total_prob += 1.0 - ((10 - u) / 10.0) ** 3
     uniform_expected = total_prob / 1000.0
 
+    if n == 0:
+        return {
+            "id": "EXP-01",
+            "name": "福彩3D官方试机号相关性检验",
+            "sample_issues": 0,
+            "min_sample_issues": min_samples,
+            "hits": 0,
+            "hit_rate": 0.0,
+            "hit_rate_ci95": [0.0, 1.0],
+            "first_half_rate": 0.0,
+            "second_half_rate": 0.0,
+            "split_consistent": False,
+            "uniform_baseline_rate": round(uniform_expected, 4),
+            "two_sided_p_value": 1.0,
+            "test_method": "exact_binomial",
+            "data_source_available": False,
+            "verdict": "BLOCKED_NO_DATA_SOURCE",
+            "note": (
+                "无法启动：福彩官网接口与 500.com 辅源均不提供试机号字段，draws.csv 的 trial_d1~d3 全为空。"
+                "在接入真实试机号数据源之前，本实验不产生任何结论（既不拒绝也不晋级），严禁据此宣称任何特征已被验证。"
+            ),
+        }
+
     hit_flags = [
         1 if len(set(r.digits) & set(r.trial_digits or ())) >= 1 else 0
         for r in valid
     ]
     hits = sum(hit_flags)
-    hit_rate = hits / n if n else 0.0
-    p_val = _two_sided_binomial_p(hits, n, uniform_expected)
+    hit_rate = hits / n
+    p_val = two_sided_binomial_p(hits, n, uniform_expected)
+    ci_lo, ci_hi = clopper_pearson_ci(hits, n)
 
     # 前后半段独立时间切分窗口方向一致性校验
     mid = n // 2
@@ -91,12 +114,14 @@ def run_exp01_trial_code(draws: List[DrawRecord], min_samples: int = 200) -> Dic
         "min_sample_issues": min_samples,
         "hits": hits,
         "hit_rate": round(hit_rate, 4),
+        "hit_rate_ci95": [ci_lo, ci_hi],
         "first_half_rate": round(first_half_rate, 4),
         "second_half_rate": round(second_half_rate, 4),
         "split_consistent": split_consistent,
         "uniform_baseline_rate": round(uniform_expected, 4),
         "two_sided_p_value": p_val,
         "test_method": "exact_binomial",
+        "data_source_available": True,
         "verdict": verdict,
         "note": note,
     }
@@ -106,8 +131,14 @@ def run_exp02_half_pack_chase(
     draws: List[DrawRecord],
     trigger_ratio: float = 3.0,
     min_samples: int = 200,
+    circuit_breaker_miss: int = 8,
 ) -> Dict[str, object]:
-    """EXP-02：1/8大小半包（理论间隔8期）间隔倍率>=3.0追杀压力测试。"""
+    """EXP-02：1/8大小半包（理论间隔8期）间隔倍率>=3.0追杀压力测试。
+
+    裁决拆成两个独立维度，避免"高风险"与"无统计优势"混成一个不可证伪的结论：
+    - stat_verdict：命中率是否显著偏离理论 0.125（精确二项检验，p<0.01）
+    - risk_verdict：是否触发连黑熔断（>=circuit_breaker_miss 期）
+    """
     n = len(draws)
     patterns = ("大大大", "大大小", "大小大", "大小小", "小大大", "小大小", "小小大", "小小小")
     miss_counter = {p: 0 for p in patterns}
@@ -129,17 +160,17 @@ def run_exp02_half_pack_chase(
 
         if active_target is not None:
             total_bets += 1
-            total_cost += 250  # 125注 * 2元
+            total_cost += HALF_PACK_COST_RMB
             if actual_pat == active_target:
-                total_payout += 1040
-                cum_net += (1040 - 250)
+                total_payout += HALF_PACK_PRIZE_RMB
+                cum_net += (HALF_PACK_PRIZE_RMB - HALF_PACK_COST_RMB)
                 hits += 1
                 curr_miss_streak = 0
                 active_target = None
             else:
-                cum_net -= 250
+                cum_net -= HALF_PACK_COST_RMB
                 curr_miss_streak += 1
-                if curr_miss_streak == 8:
+                if curr_miss_streak == circuit_breaker_miss:
                     circuit_breaker_hits += 1
                 max_miss_streak = max(max_miss_streak, curr_miss_streak)
 
@@ -160,25 +191,53 @@ def run_exp02_half_pack_chase(
                 active_target = over[0][0]
 
     roi = (total_payout - total_cost) / total_cost if total_cost > 0 else 0.0
+    p_val = two_sided_binomial_p(hits, total_bets, HALF_PACK_HIT_PROB) if total_bets > 0 else 1.0
+    ci_lo, ci_hi = clopper_pearson_ci(hits, total_bets) if total_bets > 0 else (0.0, 1.0)
 
     rng = random.Random(20261209)
     mc_rois = []
     if total_bets > 0:
         for _ in range(500):
-            mc_hits = sum(1 for _ in range(total_bets) if rng.random() < 0.125)
-            mc_roi = (mc_hits * 1040 - total_bets * 250) / (total_bets * 250)
+            mc_hits = sum(1 for _ in range(total_bets) if rng.random() < HALF_PACK_HIT_PROB)
+            mc_roi = (mc_hits * HALF_PACK_PRIZE_RMB - total_bets * HALF_PACK_COST_RMB) / (
+                total_bets * HALF_PACK_COST_RMB
+            )
             mc_rois.append(mc_roi)
-    mc_avg_roi = sum(mc_rois) / len(mc_rois) if mc_rois else -0.48
+    mc_avg_roi = sum(mc_rois) / len(mc_rois) if mc_rois else HALF_PACK_THEORETICAL_ROI
+
+    # 维度一：统计显著性
+    if total_bets == 0:
+        stat_verdict = "NO_TRIGGER"
+    elif p_val < 0.01 and roi > 0:
+        stat_verdict = "SIGNIFICANT_POSITIVE"
+    elif p_val < 0.01:
+        stat_verdict = "SIGNIFICANT_NEGATIVE"
+    else:
+        stat_verdict = "NO_SIGNIFICANT_EDGE"
+
+    # 维度二：操作风险
+    risk_verdict = "HIGH_RISK" if max_miss_streak >= circuit_breaker_miss else "MODERATE_RISK"
 
     if n < min_samples:
         verdict = "ACCUMULATING"
-        note = f"样本期数 {n} 低于 {min_samples}，压力测试结果仅供初期参考。"
-    elif roi <= 0 or max_miss_streak >= 8:
+        note = (
+            f"样本期数 {n} 低于 {min_samples}，压力测试结果仅供初期参考"
+            f"（统计：{stat_verdict}；风险：{risk_verdict}）。"
+        )
+    elif stat_verdict == "SIGNIFICANT_POSITIVE" and risk_verdict != "HIGH_RISK":
+        verdict = "CANDIDATE_FOR_SPLIT_CHECK"
+        note = "命中率显著高于理论值且未触发连黑熔断，需继续做时间切分验证。"
+    elif risk_verdict == "HIGH_RISK":
         verdict = "HIGH_RISK_REJECTED"
-        note = "确认长期负期望且存在高连黑/回撤风险（单期成本250元远超20元预算锁），禁止进入推荐方案。"
+        note = (
+            f"操作风险维度否决：最大连黑 {max_miss_streak} 期（熔断阈值 {circuit_breaker_miss} 期）、"
+            f"最大回撤 {max_drawdown} 元，且单期 {HALF_PACK_COST_RMB} 元为 20 元预算锁的 "
+            f"{HALF_PACK_COST_RMB / 20:.1f} 倍。"
+            f"统计维度：{stat_verdict}（p={p_val}，理论 ROI {HALF_PACK_THEORETICAL_ROI*100:.0f}%）。"
+        )
     else:
-        verdict = "PASSED"
-        note = "样本外暂未触发淘汰条件，继续观察。"
+        verdict = "REJECTED_NO_EDGE"
+        note = f"命中率与理论值无显著差异（p={p_val}），无法克服返奖率损耗，证伪留档。"
 
     return {
         "id": "EXP-02",
@@ -187,20 +246,29 @@ def run_exp02_half_pack_chase(
         "min_sample_issues": min_samples,
         "triggered_bets": total_bets,
         "hits": hits,
+        "hit_rate": round(hits / total_bets, 4) if total_bets else 0.0,
+        "hit_rate_ci95": [ci_lo, ci_hi],
+        "theoretical_hit_prob": HALF_PACK_HIT_PROB,
         "total_cost_rmb": total_cost,
         "total_payout_rmb": total_payout,
         "net_roi": round(roi, 4),
+        "theoretical_roi": HALF_PACK_THEORETICAL_ROI,
         "mc_random_avg_roi": round(mc_avg_roi, 4),
+        "two_sided_p_value": p_val,
+        "test_method": "exact_binomial",
         "max_consecutive_miss": max_miss_streak,
+        "circuit_breaker_threshold": circuit_breaker_miss,
         "circuit_breaker_hits": circuit_breaker_hits,
         "max_drawdown_rmb": max_drawdown,
+        "stat_verdict": stat_verdict,
+        "risk_verdict": risk_verdict,
         "verdict": verdict,
         "note": note,
     }
 
 
 def run_exp03_streak3_reversal(draws: List[DrawRecord], min_samples: int = 200) -> Dict[str, object]:
-    """EXP-03：百位连续3期开出同大小后第4期“换向”策略对照实验（精确二项检验）。"""
+    """EXP-03：百位连续3期开出同大小后第4期"换向"策略对照实验（精确二项检验）。"""
     n = len(draws)
     triggers = 0
     hits = 0
@@ -216,7 +284,8 @@ def run_exp03_streak3_reversal(draws: List[DrawRecord], min_samples: int = 200) 
                 hits += 1
 
     hit_rate = hits / triggers if triggers > 0 else 0.0
-    p_val = _two_sided_binomial_p(hits, triggers, 0.5)
+    p_val = two_sided_binomial_p(hits, triggers, 0.5)
+    ci_lo, ci_hi = clopper_pearson_ci(hits, triggers) if triggers > 0 else (0.0, 1.0)
     net_roi = ((hits * 1040) - (triggers * 1000)) / (triggers * 1000) if triggers > 0 else 0.0
 
     if n < min_samples or triggers < 20:
@@ -237,6 +306,7 @@ def run_exp03_streak3_reversal(draws: List[DrawRecord], min_samples: int = 200) 
         "triggers": triggers,
         "hits": hits,
         "hit_rate": round(hit_rate, 4),
+        "hit_rate_ci95": [ci_lo, ci_hi],
         "uniform_baseline_rate": 0.5,
         "two_sided_p_value": p_val,
         "test_method": "exact_binomial",
@@ -253,3 +323,15 @@ def run_all_experiments(lottery: str, draws: List[DrawRecord], min_samples: int 
     results.append(run_exp02_half_pack_chase(draws, min_samples=min_samples))
     results.append(run_exp03_streak3_reversal(draws, min_samples=min_samples))
     return results
+
+
+__all__ = [
+    "binomial_pmf",
+    "clopper_pearson_ci",
+    "load_experiments_config",
+    "run_all_experiments",
+    "run_exp01_trial_code",
+    "run_exp02_half_pack_chase",
+    "run_exp03_streak3_reversal",
+    "two_sided_binomial_p",
+]

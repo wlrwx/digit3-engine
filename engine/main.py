@@ -38,6 +38,12 @@ def main() -> None:
             f"真实锁盘核验 {res['verified_snapshots']} 期（新增锁盘结算 {res['settled_locked']} 条），"
             f"历史无未来函数模型回放新增 {res['settled_replay']} 条，账本共 {res['total_rows']} 条。"
         )
+        if res["tampered_skipped"]:
+            print(
+                f"[{lot}] ⚠️ 警告：{res['tampered_skipped']} 个锁盘快照哈希校验失败"
+                f"（期号 {res['tampered_issues']}），已拒绝采信并降级为回放（标注 replay_snapshot_tampered）。"
+                "审计链已受损，请立即运行 python -m engine.selfcheck --fail-on-critical 排查。"
+            )
 
     out_path = build_site(root_dir)
     print(f"静态报告数据已生成: {out_path}")

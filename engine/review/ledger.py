@@ -145,7 +145,7 @@ def settle_virtual_ledger(
     recent_n: int = 30,
     params: RecommenderParams = RecommenderParams(),
     fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
-) -> Dict[str, int]:
+) -> Dict[str, object]:
     """对近期开奖执行真实模型五大玩法虚拟投注幂等结算（优先消费开奖前 SHA-256 锁盘快照）。"""
     ledger_path = root_dir / "data" / lottery / "ledger.csv"
     existing_rows = load_ledger(root_dir, lottery)
@@ -166,6 +166,7 @@ def settle_virtual_ledger(
     settled_replay = 0
     verified_snapshots = 0
     tampered_skipped = 0
+    tampered_issues: List[str] = []
     dirty = len(valid_existing) != len(existing_rows)
 
     for idx in range(start_idx, len(draws)):
@@ -176,6 +177,7 @@ def settle_virtual_ledger(
         snap = load_snapshot(root_dir, lottery, actual.issue)
         snap_plays = None
         snap_hash = ""
+        snapshot_tampered = False
         if snap is not None:
             if verify_snapshot_integrity(snap):
                 strategies = snap.get("strategies", {})
@@ -184,7 +186,11 @@ def settle_virtual_ledger(
                     snap_hash = str(snap["sha256"])
                     verified_snapshots += 1
             else:
+                # 哈希不符 = 快照被篡改或损坏：绝不采信其选号，也绝不静默当作"从未锁盘"。
+                # 该期降级为回放并显式标注 replay_snapshot_tampered，由 selfcheck 负责让流程失败。
                 tampered_skipped += 1
+                tampered_issues.append(actual.issue)
+                snapshot_tampered = True
 
         if snap_plays is not None:
             for pid in PLAY_ORDER:
@@ -212,6 +218,9 @@ def settle_virtual_ledger(
         if not missing_pids:
             continue
 
+        replay_mode = "replay_snapshot_tampered" if snapshot_tampered else "walk_forward_replay"
+        replay_lock = "replay_snapshot_tampered" if snapshot_tampered else "replay_no_prelock"
+
         forecast = generate_recommendations(
             lottery,
             actual.issue,
@@ -225,8 +234,8 @@ def settle_virtual_ledger(
                 actual=actual,
                 play_id=pid,
                 pobj=pobj,
-                source_mode="walk_forward_replay",
-                sha256_lock="replay_no_prelock",
+                source_mode=replay_mode,
+                sha256_lock=replay_lock,
                 now_utc=now_utc,
             )
             settled_replay += 1
@@ -240,6 +249,7 @@ def settle_virtual_ledger(
         "settled_replay": settled_replay,
         "verified_snapshots": verified_snapshots,
         "tampered_skipped": tampered_skipped,
+        "tampered_issues": tampered_issues,
         "total_rows": len(row_by_key),
     }
 
@@ -259,6 +269,7 @@ def summarize_ledger_by_play(ledger_rows: List[dict]) -> Dict[str, dict]:
         net = payout - cost
         exp_rand_net = round(sum(float(r.get("expected_random_net_rmb", 0.0) or 0.0) for r in rows), 2)
         locked_cnt = sum(1 for r in rows if r.get("source_mode") == "locked_snapshot")
+        tampered_cnt = sum(1 for r in rows if r.get("source_mode") == "replay_snapshot_tampered")
         roi = round(net / cost, 4) if cost > 0 else 0.0
         exp_roi = round(exp_rand_net / cost, 4) if cost > 0 else 0.0
 
@@ -273,6 +284,7 @@ def summarize_ledger_by_play(ledger_rows: List[dict]) -> Dict[str, dict]:
             "name": label,
             "issues_count": len(rows),
             "locked_issues_count": locked_cnt,
+            "tampered_issues_count": tampered_cnt,
             "hits": hits,
             "hit_rate": round(hits / len(rows), 4) if rows else 0.0,
             "total_cost_rmb": cost,
@@ -302,6 +314,7 @@ def compute_monthly_budget_metrics(
             "month_loss_rmb": 0,
             "consecutive_misses": 0,
             "locked_rows_count": 0,
+            "tampered_rows_count": 0,
         }
 
     target_month = (reference_date_str or ledger_rows[-1].get("draw_date", ""))[:7]
@@ -322,6 +335,7 @@ def compute_monthly_budget_metrics(
         consecutive_misses += 1
 
     locked_rows_count = sum(1 for r in ledger_rows if r.get("source_mode") == "locked_snapshot")
+    tampered_rows_count = sum(1 for r in ledger_rows if r.get("source_mode") == "replay_snapshot_tampered")
 
     return {
         "target_month": target_month,
@@ -331,4 +345,5 @@ def compute_monthly_budget_metrics(
         "month_loss_rmb": month_loss,
         "consecutive_misses": consecutive_misses,
         "locked_rows_count": locked_rows_count,
+        "tampered_rows_count": tampered_rows_count,
     }
