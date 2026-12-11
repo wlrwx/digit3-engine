@@ -26,7 +26,7 @@ from engine.sources.draw_loader import (
     predict_next_issue,
 )
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
-from engine.strategy.play_templates import list_all_templates
+from engine.strategy.play_templates import compute_variance_profiles, list_all_templates
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -217,6 +217,10 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             promo_uplift_zu3=int(uplift.get("zu3", 0)),
             promo_uplift_zu6=int(uplift.get("zu6", 0)),
         ),
+        "variance_profiles": compute_variance_profiles(
+            lottery,
+            budget_cap_rmb=int(params.budget_cap_rmb),
+        ),
         "budget_guard": budget_check,
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
@@ -244,7 +248,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.5.0",
+        "version": "0.5.1",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {

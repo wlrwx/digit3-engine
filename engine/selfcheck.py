@@ -13,7 +13,7 @@ from engine.strategy.budget_guard import load_strategy_config
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
-# 数据新鲜度默认阈值（天）：连续两次日更失败即告警
+# 数据新鲜度默认阈值（开奖日）：连续超过 3 个应开奖日未更新即告警（法定休市日不计入）
 DEFAULT_MAX_STALE_DAYS = 3
 
 # 单源降级来源标识：允许存在，但必须显式告警
@@ -27,24 +27,62 @@ def _parse_draw_date(raw: str) -> Optional[date]:
         return None
 
 
+def _parse_holiday_ranges(holiday_windows: Optional[List[dict]]) -> List[Tuple[date, date]]:
+    ranges: List[Tuple[date, date]] = []
+    for item in holiday_windows or []:
+        s = _parse_draw_date(item.get("start", ""))
+        e = _parse_draw_date(item.get("end", ""))
+        if s is not None and e is not None and s <= e:
+            ranges.append((s, e))
+    return ranges
+
+
+def _count_missed_open_days(
+    last_date: date,
+    ref: date,
+    holiday_ranges: List[Tuple[date, date]],
+) -> Tuple[int, int]:
+    """统计 (last_date, ref] 区间内的应开奖日数与跳过休市日数。"""
+    if not holiday_ranges:
+        return (ref - last_date).days, 0
+    open_days = 0
+    holiday_days = 0
+    cursor = last_date + timedelta(days=1)
+    while cursor <= ref:
+        if any(start <= cursor <= end for start, end in holiday_ranges):
+            holiday_days += 1
+        else:
+            open_days += 1
+        cursor += timedelta(days=1)
+    return open_days, holiday_days
+
+
 def check_data_freshness(
     draws,
     today: Optional[date] = None,
     max_stale_days: int = DEFAULT_MAX_STALE_DAYS,
+    holiday_windows: Optional[List[dict]] = None,
 ) -> Tuple[bool, int, str]:
-    """返回 (是否新鲜, 距今天数, 说明)。仅告警不阻断，除非显式 --fail-on-stale。"""
+    """返回 (是否新鲜, 距今应开奖日数, 说明)。自动跳过法定休市期，避免春节连报误告警。"""
     if not draws:
         return False, -1, "无开奖数据"
     last_date = _parse_draw_date(draws[-1].draw_date)
     if last_date is None:
         return False, -1, f"最新一期 {draws[-1].issue} 的开奖日期无法解析: {draws[-1].draw_date!r}"
     ref = today or datetime.now(BEIJING_TZ).date()
-    days = (ref - last_date).days
-    if days < 0:
-        return False, days, f"最新一期 {draws[-1].issue} 开奖日期 {last_date} 晚于今天 {ref}，数据异常"
-    fresh = days <= max_stale_days
-    msg = f"最新一期 {draws[-1].issue}（{last_date}）距今 {days} 天（阈值 {max_stale_days} 天）"
-    return fresh, days, msg
+    cal_days = (ref - last_date).days
+    if cal_days < 0:
+        return False, cal_days, f"最新一期 {draws[-1].issue} 开奖日期 {last_date} 晚于今天 {ref}，数据异常"
+
+    holiday_ranges = _parse_holiday_ranges(holiday_windows)
+    open_days, skipped_holidays = _count_missed_open_days(last_date, ref, holiday_ranges)
+    fresh = open_days <= max_stale_days
+    holiday_note = f"（已自动跳过 {skipped_holidays} 天法定休市）" if skipped_holidays else ""
+    msg = (
+        f"最新一期 {draws[-1].issue}（{last_date}）距今 {open_days} 个开奖日"
+        f"{holiday_note}（阈值 {max_stale_days} 天）"
+    )
+    return fresh, open_days, msg
 
 
 def summarize_source_types(draws) -> Dict[str, int]:
@@ -55,11 +93,12 @@ def run_selfcheck(
     root_dir: Path,
     max_stale_days: int = DEFAULT_MAX_STALE_DAYS,
     today: Optional[date] = None,
+    fail_on_stale: bool = False,
 ) -> bool:
     ok = True
-    stale_lots: List[str] = []
     cfgs = load_lottery_configs(root_dir)
     strat = load_strategy_config(root_dir)
+    holiday_windows = strat.get("official_holiday_windows", [])
 
     if strat.get("allow_martingale", True):
         print("[CRITICAL] allow_martingale 必须为 false，严禁启用倍投放大。")
@@ -104,11 +143,18 @@ def run_selfcheck(
         if degraded:
             print(f"[WARN] [{lot}] 存在单源降级数据（未经双源交叉核验）: {degraded}")
 
-        # 数据新鲜度：同步失败时站点会静默冻结，这里必须显式告警
-        fresh, days, msg = check_data_freshness(draws, today=today, max_stale_days=max_stale_days)
+        # 数据新鲜度：自动跳过法定休市期；非休市期超时则告警，--fail-on-stale 时阻断
+        fresh, _, msg = check_data_freshness(
+            draws,
+            today=today,
+            max_stale_days=max_stale_days,
+            holiday_windows=holiday_windows,
+        )
         if not fresh:
-            stale_lots.append(lot)
-            print(f"[WARN] [{lot}] 数据陈旧：{msg}。请检查 scripts.sync_draws 是否被上游拦截。")
+            tag = "FAIL" if fail_on_stale else "WARN"
+            print(f"[{tag}] [{lot}] 数据陈旧：{msg}。请检查 scripts.sync_draws 是否被上游拦截。")
+            if fail_on_stale:
+                ok = False
         else:
             print(f"[OK] [{lot}] 数据新鲜度：{msg}")
 
@@ -147,7 +193,7 @@ def run_selfcheck(
                 break
 
     if ok:
-        print("[OK] Digit3 Engine 自检全部通过（隔离性 / 预算锁 / 账本口径 / 锁盘哈希完整 / 来源核验）。")
+        print("[OK] Digit3 Engine 自检全部通过（隔离性 / 预算锁 / 账本口径 / 锁盘哈希完整 / 来源与休市新鲜度核验）。")
     return ok
 
 
@@ -157,31 +203,23 @@ def main() -> None:
     parser.add_argument(
         "--fail-on-stale",
         action="store_true",
-        help="数据陈旧（超过阈值天数）时以非零码退出，用于每日流水线告警",
+        help="数据陈旧（非休市期超过阈值开奖日）时以非零码退出，用于每日流水线告警",
     )
     parser.add_argument(
         "--max-stale-days",
         type=int,
         default=DEFAULT_MAX_STALE_DAYS,
-        help=f"数据新鲜度阈值（天），默认 {DEFAULT_MAX_STALE_DAYS}",
+        help=f"数据新鲜度阈值（应开奖日数），默认 {DEFAULT_MAX_STALE_DAYS}",
     )
     args = parser.parse_args()
 
     root_dir = Path(__file__).resolve().parent.parent
-    passed = run_selfcheck(root_dir, max_stale_days=args.max_stale_days)
-    if args.fail_on_stale:
-        for lot in ("pl3", "fc3d"):
-            try:
-                draws = load_draws(root_dir, lot)
-            except Exception:
-                continue
-            fresh, _, msg = check_data_freshness(draws, max_stale_days=args.max_stale_days)
-            if not fresh:
-                print(f"[FAIL] [{lot}] 数据陈旧：{msg}")
-                passed = False
-    if args.fail_on_critical and not passed:
-        sys.exit(1)
-    if args.fail_on_stale and not passed:
+    passed = run_selfcheck(
+        root_dir,
+        max_stale_days=args.max_stale_days,
+        fail_on_stale=args.fail_on_stale,
+    )
+    if (args.fail_on_critical or args.fail_on_stale) and not passed:
         sys.exit(1)
 
 

@@ -167,6 +167,25 @@
       </div>
 
       <div class="card">
+        <h2>
+          <span>20 元娱乐预算 · 方差与波动配置对比</span>
+          <span class="tag MEDIUM">长期返奖率同为 ~52% · 唯一真实维度是波动选择</span>
+        </h2>
+        <p class="muted" style="margin:0 0 8px;">3,000 期实证表明各玩法数学期望几乎一致；在同等 ≤20 元预算内，不同玩法的真实差别在于<strong>单期标准差</strong>与<strong>连黑体感</strong>，请按自身风险承受度择一配置：</p>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>玩法配置（≤20元）</th><th>单期成本</th><th>理论命中率</th><th>单次奖金</th>
+                <th>单期期望净盈亏</th><th>单期标准差 (σ)</th><th>95%分位连黑期数</th><th>波动档位</th>
+              </tr>
+            </thead>
+            <tbody id="variance-profiles-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
         <h2><span>玩法与筛选维度覆盖自检</span><span class="tag OK">五大玩法全覆盖</span></h2>
         <div style="overflow-x:auto;">
           <table>
@@ -455,7 +474,7 @@
         render();
         recalcFilter();
       } catch (err) {
-        document.getElementById('subtitle').textContent = '请通过本地 HTTP 服务打开（python3 -m http.server 8080 --directory web）以加载 data/latest.json';
+        document.getElementById('subtitle').textContent = '请先运行 python3 -m engine.main --lottery all 生成 data/latest.json，再通过本地 HTTP 服务打开（python3 -m http.server 8080 --directory web）';
       }
     }
 
@@ -854,6 +873,24 @@
             ${extra}
             <p class="muted" style="margin:6px 0 0;">理论单期覆盖率 ${(p.theoretical_hit_prob * 100).toFixed(2)}% · 单次奖金 ${p.single_hit_prize_rmb} 元 · ${escapeHtml(p.rationale)}</p>
           </div>
+        `;
+      }).join('');
+
+      // Variance profiles (<= 20 RMB)
+      const vps = b.variance_profiles || [];
+      document.getElementById('variance-profiles-tbody').innerHTML = vps.map(v => {
+        const tierLabel = v.risk_level === 'LOW' ? '低波动' : (v.risk_level === 'MEDIUM' ? '中高波动' : '极高波动');
+        return `
+          <tr>
+            <td><strong>${escapeHtml(v.name)}</strong><br><span class="muted">${escapeHtml(v.note)}</span></td>
+            <td>${v.cost_rmb} 元</td>
+            <td>${(v.hit_prob * 100).toFixed(2)}%</td>
+            <td>${v.single_hit_prize_rmb} 元</td>
+            <td class="muted">${v.expected_net_rmb.toFixed(2)} 元 (${(v.expected_return_rate * 100).toFixed(1)}%)</td>
+            <td><strong>±${v.std_dev_rmb.toFixed(2)} 元</strong></td>
+            <td>约 ${v.p95_max_miss_streak} 期</td>
+            <td><span class="tag ${escapeHtml(v.risk_level)}">${tierLabel}</span></td>
+          </tr>
         `;
       }).join('');
 

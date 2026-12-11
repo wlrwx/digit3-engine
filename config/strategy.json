@@ -3,6 +3,11 @@
   "monthly_stop_loss_rmb": 200,
   "allow_martingale": false,
   "max_consecutive_miss_circuit_breaker": 8,
+  "official_holiday_windows": [
+    {"label": "2026春节休市", "start": "2026-02-14", "end": "2026-02-23"},
+    {"label": "2027春节休市", "start": "2027-02-05", "end": "2027-02-14"},
+    {"label": "2028春节休市", "start": "2028-01-25", "end": "2028-02-03"}
+  ],
   "bonus_promo": {
     "enabled": false,
     "label": "常规固定奖金模式",

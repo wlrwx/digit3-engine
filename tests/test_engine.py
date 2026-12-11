@@ -54,7 +54,7 @@ from engine.sources.fetcher import (
     parse_500_history_html,
 )
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
-from engine.strategy.play_templates import evaluate_play_template
+from engine.strategy.play_templates import compute_variance_profiles, evaluate_play_template
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
@@ -418,6 +418,41 @@ class TestDigit3Engine(unittest.TestCase):
 
         counts = summarize_source_types(draws)
         self.assertEqual(counts, {"official_verified": len(draws)})
+
+        # 春节 10 天法定休市期间不应触发陈旧误报，休市结束超过 3 个开奖日则正常告警
+        holidays = [{"label": "2027春节休市", "start": "2027-02-05", "end": "2027-02-14"}]
+        pre_holiday_draw = [
+            DrawRecord(
+                lottery="pl3", issue="2027035", draw_date="2027-02-04",
+                d1=1, d2=2, d3=3, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=40000000, is_promo=False, limit_note="", source_type="official_verified",
+            )
+        ]
+        fresh_h, open_days_h, _ = check_data_freshness(
+            pre_holiday_draw, today=date(2027, 2, 14), max_stale_days=3, holiday_windows=holidays
+        )
+        self.assertTrue(fresh_h)
+        self.assertEqual(open_days_h, 0)
+
+        stale_h, open_days_after, _ = check_data_freshness(
+            pre_holiday_draw, today=date(2027, 2, 19), max_stale_days=3, holiday_windows=holidays
+        )
+        self.assertFalse(stale_h)
+        self.assertEqual(open_days_after, 5)
+
+    def test_variance_profiles_math(self) -> None:
+        pl3_profiles = {p["profile_id"]: p for p in compute_variance_profiles("pl3", budget_cap_rmb=20)}
+        self.assertNotIn("fc3d_1d_10x", pl3_profiles)
+        self.assertAlmostEqual(pl3_profiles["dantuo_8"]["std_dev_rmb"], 36.98, places=2)
+        self.assertAlmostEqual(pl3_profiles["zu6_10"]["std_dev_rmb"], 41.09, places=2)
+        self.assertAlmostEqual(pl3_profiles["zu3_10"]["std_dev_rmb"], 59.02, places=2)
+        self.assertAlmostEqual(pl3_profiles["zhixuan_10"]["std_dev_rmb"], 103.48, places=2)
+        for p in pl3_profiles.values():
+            self.assertLessEqual(p["cost_rmb"], 20)
+
+        fc3d_profiles = {p["profile_id"]: p for p in compute_variance_profiles("fc3d", budget_cap_rmb=20)}
+        self.assertIn("fc3d_1d_10x", fc3d_profiles)
+        self.assertAlmostEqual(fc3d_profiles["fc3d_1d_10x"]["std_dev_rmb"], 30.0, places=2)
 
         # 演示数据混入必须被自检拦截
         with tempfile.TemporaryDirectory() as tmp:
