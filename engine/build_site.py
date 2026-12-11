@@ -14,7 +14,11 @@ from engine.prediction.stats import (
     compute_uniform_prior,
     summarize_recent_morphology,
 )
-from engine.review.ledger import compute_monthly_budget_metrics, load_ledger
+from engine.review.ledger import (
+    compute_monthly_budget_metrics,
+    load_ledger,
+    summarize_ledger_by_play,
+)
 from engine.sources.draw_loader import (
     is_official_source,
     load_draws,
@@ -144,13 +148,13 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
     )
 
     ledger_rows = load_ledger(root_dir, lottery)
-    total_cost = sum(int(r["cost_rmb"]) for r in ledger_rows)
-    total_payout = sum(int(r["payout_rmb"]) for r in ledger_rows)
-    total_rand_net = sum(int(r["baseline_random_net_rmb"]) for r in ledger_rows)
+    ledger_by_play = summarize_ledger_by_play(ledger_rows)
+    primary_play_summary = ledger_by_play["zu6"]
 
     budget_metrics = compute_monthly_budget_metrics(
         ledger_rows,
         reference_date_str=draws[-1].draw_date if draws else None,
+        primary_play_id="zu6",
     )
     budget_check = check_budget_guard(
         lottery=lottery,
@@ -211,14 +215,20 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
         "locked_snapshots_count": len(all_snapshots),
-        "shadow_summary": {
-            "rows_count": len(ledger_rows),
+        "virtual_ledger": {
+            "default_play": "zu6",
+            "total_rows": len(ledger_rows),
             "locked_rows_count": int(budget_metrics["locked_rows_count"]),
-            "total_cost_rmb": total_cost,
-            "total_payout_rmb": total_payout,
-            "net_rmb": total_payout - total_cost,
-            "baseline_random_net_rmb": total_rand_net,
-            "recent_ledger": list(reversed(ledger_rows[-18:])),
+            "by_play": ledger_by_play,
+        },
+        "shadow_summary": {
+            "rows_count": primary_play_summary["issues_count"],
+            "locked_rows_count": int(budget_metrics["locked_rows_count"]),
+            "total_cost_rmb": primary_play_summary["total_cost_rmb"],
+            "total_payout_rmb": primary_play_summary["total_payout_rmb"],
+            "net_rmb": primary_play_summary["net_rmb"],
+            "baseline_random_net_rmb": primary_play_summary["expected_random_net_rmb"],
+            "recent_ledger": primary_play_summary["recent_rows"],
         },
         "recent_draws": recent_draws_enriched,
     }
@@ -228,7 +238,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {

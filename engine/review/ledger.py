@@ -1,55 +1,52 @@
+"""可审计虚拟投注与结算账本模块（v0.4）。
+
+核心原则：
+1. 绝不使用写死号码的假策略或超预算（66元）策略混算；账本只记录模型五大玩法（单玩法严格 <= 20元）。
+2. 优先结算开奖前生成的 SHA-256 锁盘快照（source_mode = "locked_snapshot"）；
+   对历史无锁盘期，使用严格无未来函数（draws[:idx]）模型回放（source_mode = "walk_forward_replay"），
+   明确区分来源，绝不伪造锁盘指纹。
+3. 每行记录实际虚拟投注号码（picked_numbers），随机对照采用精确数学理论期望（而非单次随机抽签噪声）。
+4. 汇总统计按五大玩法各自独立核算，绝不将互斥的多玩法投入混加在一起。
+"""
+
 import csv
-import random
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
 from engine.integrity.lock_chain import load_snapshot, verify_snapshot_integrity
-from engine.prediction.morphology import (
-    combo_group_type,
-    combo_span,
-    combo_sum,
-    filter_combos,
-    is_golden_span,
-    is_main_corridor_sum,
-)
+from engine.prediction.morphology import combo_group_type
+from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.sources.draw_loader import DrawRecord
 
 LEDGER_HEADER = [
     "issue",
     "draw_date",
     "draw_code",
+    "play_id",
     "strategy_id",
     "strategy_name",
+    "source_mode",
+    "picked_numbers",
     "tickets_count",
     "cost_rmb",
     "hit",
     "payout_rmb",
     "net_rmb",
-    "baseline_random_net_rmb",
+    "expected_random_net_rmb",
     "sha256_lock",
     "settled_at_utc",
 ]
 
-PLAY_META = {
-    "zhixuan": ("锁盘·直选（定位精选）", 1040, 1),
-    "hezhi": ("锁盘·和值（主走廊组六精选）", 173, 6),
-    "dantuo": ("锁盘·胆拖（不定位2胆全拖）", 173, 6),
-    "zu3": ("锁盘·组三（对子精选）", 346, 3),
-    "zu6": ("锁盘·组六（10选5半包复式）", 173, 6),
-}
+PLAY_ORDER = ("zu6", "dantuo", "hezhi", "zhixuan", "zu3")
 
-# 主走廊（和值12-16 + 跨度3-7 组六）真实去重注数：198 直选 / 6 = 33 注组六（66 元）
-_CORRIDOR_ZU6_DIRECT = filter_combos(
-    sum_min=12,
-    sum_max=16,
-    span_min=3,
-    span_max=7,
-    allowed_group_types=("组六",),
-)
-CORRIDOR_ZU6_TICKETS = len(_CORRIDOR_ZU6_DIRECT) // 6
-CORRIDOR_ZU6_COST_RMB = CORRIDOR_ZU6_TICKETS * 2
-CORRIDOR_ZU6_HIT_PROB = len(_CORRIDOR_ZU6_DIRECT) / 1000.0
+PLAY_META = {
+    "zhixuan": ("直选（定位精选）", 1040, 1),
+    "hezhi": ("和值（主走廊组六精选）", 173, 6),
+    "dantuo": ("胆拖（不定位2胆全拖）", 173, 6),
+    "zu3": ("组三（对子精选）", 346, 3),
+    "zu6": ("组六（10选5半包复式）", 173, 6),
+}
 
 
 def load_ledger(root_dir: Path, lottery: str) -> List[dict]:
@@ -60,19 +57,24 @@ def load_ledger(root_dir: Path, lottery: str) -> List[dict]:
         return list(csv.DictReader(f))
 
 
-def _append_ledger_rows(ledger_path: Path, new_rows: List[list]) -> None:
-    if not new_rows:
-        return
+def _write_ledger_rows(ledger_path: Path, rows: List[dict]) -> None:
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
-    write_header = not ledger_path.exists()
-    with ledger_path.open("a", encoding="utf-8", newline="") as f:
-        writer = csv.writer(f)
-        if write_header:
-            writer.writerow(LEDGER_HEADER)
-        writer.writerows(new_rows)
+    # 按期号升序、玩法固定顺序稳定落盘
+    order_idx = {pid: i for i, pid in enumerate(PLAY_ORDER)}
+    sorted_rows = sorted(
+        rows,
+        key=lambda r: (str(r.get("issue", "")), order_idx.get(str(r.get("play_id", "")), 99)),
+    )
+    tmp_path = ledger_path.with_suffix(".csv.tmp")
+    with tmp_path.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=LEDGER_HEADER)
+        writer.writeheader()
+        for r in sorted_rows:
+            writer.writerow({k: r.get(k, "") for k in LEDGER_HEADER})
+    tmp_path.replace(ledger_path)
 
 
-def _check_locked_play_hit(play_id: str, numbers: List[str], actual: DrawRecord) -> bool:
+def _check_play_hit(play_id: str, numbers: List[str], actual: DrawRecord) -> bool:
     sorted_code = "".join(str(x) for x in sorted(actual.digits))
     gt = combo_group_type(actual.digits)
     if play_id == "zhixuan":
@@ -84,158 +86,217 @@ def _check_locked_play_hit(play_id: str, numbers: List[str], actual: DrawRecord)
     return False
 
 
-def settle_locked_snapshots(
-    root_dir: Path,
-    lottery: str,
-    draws: List[DrawRecord],
-) -> Dict[str, int]:
-    """对已开奖且存在开奖前 SHA-256 锁盘快照的期号执行真实幂等结算。"""
-    ledger_path = root_dir / "data" / lottery / "ledger.csv"
-    existing = load_ledger(root_dir, lottery)
-    settled_keys = {(row["issue"], row["strategy_id"]) for row in existing}
+def _format_picks_summary(play_id: str, pobj: dict) -> str:
+    numbers = list(pobj.get("numbers", []))
+    if play_id == "zu6" and pobj.get("base_digits"):
+        base = "".join(str(x) for x in pobj["base_digits"])
+        return f"5码[{base}]→{len(numbers)}注"
+    if play_id == "dantuo" and pobj.get("dan_codes"):
+        dan = ",".join(str(x) for x in pobj["dan_codes"])
+        return f"双胆[{dan}]拖全→{len(numbers)}注"
+    if play_id == "hezhi" and pobj.get("target_sum") is not None:
+        return f"和{pobj['target_sum']}: {' '.join(numbers[:4])}" + ("..." if len(numbers) > 4 else "")
+    if len(numbers) <= 5:
+        return " ".join(numbers)
+    return " ".join(numbers[:4]) + f" 等{len(numbers)}注"
 
-    new_rows = []
-    verified_snapshots = 0
-    tampered_skipped = 0
-    now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-    for r in draws:
-        snap = load_snapshot(root_dir, lottery, r.issue)
-        if snap is None:
-            continue
-        if not verify_snapshot_integrity(snap):
-            tampered_skipped += 1
-            continue
+def _make_row(
+    actual: DrawRecord,
+    play_id: str,
+    pobj: dict,
+    source_mode: str,
+    sha256_lock: str,
+    now_utc: str,
+) -> dict:
+    label, prize_rmb, mult_coverage = PLAY_META[play_id]
+    numbers = list(pobj.get("numbers", []))
+    tickets = int(pobj.get("tickets_count", len(numbers)))
+    cost = int(pobj.get("cost_rmb", tickets * 2))
+    hit = _check_play_hit(play_id, numbers, actual)
+    payout = prize_rmb if hit else 0
+    prob = (tickets * mult_coverage) / 1000.0
+    exp_rand_net = round(prob * prize_rmb - cost, 2)
 
-        strategies = snap.get("strategies", {})
-        plays = strategies.get("plays", {}) if isinstance(strategies, dict) else {}
-        if not plays:
-            continue
-
-        verified_snapshots += 1
-        snap_hash = str(snap["sha256"])
-        rng = random.Random(f"locked-{lottery}-{r.issue}")
-
-        for pid, (label, prize_rmb, mult_coverage) in PLAY_META.items():
-            if pid not in plays:
-                continue
-            sid = f"locked_{pid}"
-            if (r.issue, sid) in settled_keys:
-                continue
-
-            pobj = plays[pid]
-            numbers = list(pobj.get("numbers", []))
-            tickets = int(pobj.get("tickets_count", len(numbers)))
-            cost = int(pobj.get("cost_rmb", tickets * 2))
-            hit = _check_locked_play_hit(pid, numbers, r)
-            payout = prize_rmb if hit else 0
-            prob = (tickets * mult_coverage) / 1000.0
-            rand_hit = rng.random() < prob
-            rand_net = (prize_rmb if rand_hit else 0) - cost
-
-            new_rows.append([
-                r.issue,
-                r.draw_date,
-                r.code_str,
-                sid,
-                label,
-                tickets,
-                cost,
-                int(hit),
-                payout,
-                payout - cost,
-                rand_net,
-                snap_hash,
-                now_utc,
-            ])
-
-    _append_ledger_rows(ledger_path, new_rows)
     return {
-        "settled_locked": len(new_rows),
-        "verified_snapshots": verified_snapshots,
-        "tampered_skipped": tampered_skipped,
+        "issue": actual.issue,
+        "draw_date": actual.draw_date,
+        "draw_code": actual.code_str,
+        "play_id": play_id,
+        "strategy_id": f"model_{play_id}",
+        "strategy_name": label,
+        "source_mode": source_mode,
+        "picked_numbers": _format_picks_summary(play_id, pobj),
+        "tickets_count": str(tickets),
+        "cost_rmb": str(cost),
+        "hit": str(int(hit)),
+        "payout_rmb": str(payout),
+        "net_rmb": str(payout - cost),
+        "expected_random_net_rmb": f"{exp_rand_net:.2f}",
+        "sha256_lock": sha256_lock,
+        "settled_at_utc": now_utc,
     }
 
 
-def settle_shadow_strategies(
+def settle_virtual_ledger(
     root_dir: Path,
     lottery: str,
     draws: List[DrawRecord],
     recent_n: int = 30,
+    params: RecommenderParams = RecommenderParams(),
+    fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
 ) -> Dict[str, int]:
-    """按近期历史开奖对标准固定基线影子策略做幂等结算，并同步记录同等概率随机对照。"""
+    """对近期开奖执行真实模型五大玩法虚拟投注幂等结算（优先消费开奖前 SHA-256 锁盘快照）。"""
     ledger_path = root_dir / "data" / lottery / "ledger.csv"
-    existing = load_ledger(root_dir, lottery)
-    settled_keys = {(row["issue"], row["strategy_id"]) for row in existing}
+    existing_rows = load_ledger(root_dir, lottery)
 
-    target_draws = draws[-recent_n:] if len(draws) > recent_n else draws
-    new_rows = []
+    # 仅保留符合新 Schema（含 play_id 字段且非旧假策略）的已有记录
+    valid_existing: List[dict] = [
+        r for r in existing_rows
+        if r.get("play_id") in PLAY_META and not str(r.get("strategy_id", "")).startswith("shadow_")
+    ]
+    row_by_key: Dict[tuple, dict] = {
+        (r["issue"], r["play_id"]): r for r in valid_existing
+    }
+
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    start_idx = max(1, len(draws) - recent_n)
 
-    for r in target_draws:
-        rng = random.Random(f"{lottery}-{r.issue}")
-        gtype = combo_group_type(r.digits)
-        s = combo_sum(r.digits)
-        sp = combo_span(r.digits)
+    settled_locked = 0
+    settled_replay = 0
+    verified_snapshots = 0
+    tampered_skipped = 0
+    dirty = len(valid_existing) != len(existing_rows)
 
-        # 影子基线 1：10选5半包组六（固定基准 13568，10注 / 20元，理论命中率 6.0%）
-        strat1_key = (r.issue, "shadow_pick5_zu6")
-        if strat1_key not in settled_keys:
-            pick5 = {1, 3, 5, 6, 8}
-            hit1 = gtype == "组六" and set(r.digits).issubset(pick5)
-            payout1 = 173 if hit1 else 0
-            rand_hit1 = rng.random() < 0.06
-            rand_net1 = (173 if rand_hit1 else 0) - 20
-            new_rows.append([
-                r.issue, r.draw_date, r.code_str,
-                "shadow_pick5_zu6", "基线·10选5半包组六（10注/20元）",
-                10, 20, int(hit1), payout1, payout1 - 20, rand_net1,
-                "baseline_fixed_no_lock", now_utc,
-            ])
+    for idx in range(start_idx, len(draws)):
+        actual = draws[idx]
+        history = draws[:idx]
 
-        # 影子基线 2：双胆全拖组六（固定双胆 3,6，8注 / 16元，理论命中率 4.8%）
-        strat2_key = (r.issue, "shadow_two_dan_zu6")
-        if strat2_key not in settled_keys:
-            hit2 = gtype == "组六" and {3, 6}.issubset(set(r.digits))
-            payout2 = 173 if hit2 else 0
-            rand_hit2 = rng.random() < 0.048
-            rand_net2 = (173 if rand_hit2 else 0) - 16
-            new_rows.append([
-                r.issue, r.draw_date, r.code_str,
-                "shadow_two_dan_zu6", "基线·双胆全拖组六（8注/16元）",
-                8, 16, int(hit2), payout2, payout2 - 16, rand_net2,
-                "baseline_fixed_no_lock", now_utc,
-            ])
+        # 1. 优先检查是否存在该期开奖前 SHA-256 锁盘快照
+        snap = load_snapshot(root_dir, lottery, actual.issue)
+        snap_plays = None
+        snap_hash = ""
+        if snap is not None:
+            if verify_snapshot_integrity(snap):
+                strategies = snap.get("strategies", {})
+                if isinstance(strategies, dict) and strategies.get("plays"):
+                    snap_plays = strategies["plays"]
+                    snap_hash = str(snap["sha256"])
+                    verified_snapshots += 1
+            else:
+                tampered_skipped += 1
 
-        # 影子基线 3：主走廊全包组六（和值12-16 + 跨度3-7 真实全包 33注 / 66元，理论命中率 19.8%）
-        strat3_key = (r.issue, "shadow_corridor_zu6_all")
-        if strat3_key not in settled_keys:
-            hit3 = gtype == "组六" and is_main_corridor_sum(s) and is_golden_span(sp)
-            payout3 = 173 if hit3 else 0
-            rand_hit3 = rng.random() < CORRIDOR_ZU6_HIT_PROB
-            rand_net3 = (173 if rand_hit3 else 0) - CORRIDOR_ZU6_COST_RMB
-            new_rows.append([
-                r.issue, r.draw_date, r.code_str,
-                "shadow_corridor_zu6_all",
-                f"基线·主走廊组六全包（{CORRIDOR_ZU6_TICKETS}注/{CORRIDOR_ZU6_COST_RMB}元，超预算对照）",
-                CORRIDOR_ZU6_TICKETS, CORRIDOR_ZU6_COST_RMB,
-                int(hit3), payout3, payout3 - CORRIDOR_ZU6_COST_RMB, rand_net3,
-                "baseline_fixed_no_lock", now_utc,
-            ])
+        if snap_plays is not None:
+            for pid in PLAY_ORDER:
+                if pid not in snap_plays:
+                    continue
+                key = (actual.issue, pid)
+                # 若此前仅有回放记录，发现真实开奖前锁盘则升级为真实锁盘记录；已锁盘则幂等跳过
+                prev = row_by_key.get(key)
+                if prev is not None and prev.get("source_mode") == "locked_snapshot":
+                    continue
+                row_by_key[key] = _make_row(
+                    actual=actual,
+                    play_id=pid,
+                    pobj=snap_plays[pid],
+                    source_mode="locked_snapshot",
+                    sha256_lock=snap_hash,
+                    now_utc=now_utc,
+                )
+                settled_locked += 1
+                dirty = True
+            continue
 
-    _append_ledger_rows(ledger_path, new_rows)
-    return {"settled_new": len(new_rows), "total_rows": len(existing) + len(new_rows)}
+        # 2. 若无开奖前锁盘快照且尚未结算，用 draws[:idx] 严格无未来函数模型生成当期虚拟投注
+        missing_pids = [pid for pid in PLAY_ORDER if (actual.issue, pid) not in row_by_key]
+        if not missing_pids:
+            continue
+
+        forecast = generate_recommendations(
+            lottery,
+            actual.issue,
+            history,
+            params=params,
+            fc3d_hezhi_prizes=fc3d_hezhi_prizes,
+        )
+        for pid in missing_pids:
+            pobj = forecast["plays"][pid]
+            row_by_key[(actual.issue, pid)] = _make_row(
+                actual=actual,
+                play_id=pid,
+                pobj=pobj,
+                source_mode="walk_forward_replay",
+                sha256_lock="replay_no_prelock",
+                now_utc=now_utc,
+            )
+            settled_replay += 1
+            dirty = True
+
+    if dirty or not ledger_path.exists():
+        _write_ledger_rows(ledger_path, list(row_by_key.values()))
+
+    return {
+        "settled_locked": settled_locked,
+        "settled_replay": settled_replay,
+        "verified_snapshots": verified_snapshots,
+        "tampered_skipped": tampered_skipped,
+        "total_rows": len(row_by_key),
+    }
+
+
+def summarize_ledger_by_play(ledger_rows: List[dict]) -> Dict[str, dict]:
+    """按五大玩法各自独立汇总虚拟投注账户表现，绝不把互斥玩法金额混加。"""
+    summaries: Dict[str, dict] = {}
+    for pid in PLAY_ORDER:
+        label, _, _ = PLAY_META[pid]
+        rows = sorted(
+            [r for r in ledger_rows if r.get("play_id") == pid],
+            key=lambda x: str(x.get("issue", "")),
+        )
+        cost = sum(int(r["cost_rmb"]) for r in rows)
+        payout = sum(int(r["payout_rmb"]) for r in rows)
+        hits = sum(int(r["hit"]) for r in rows)
+        net = payout - cost
+        exp_rand_net = round(sum(float(r.get("expected_random_net_rmb", 0.0) or 0.0) for r in rows), 2)
+        locked_cnt = sum(1 for r in rows if r.get("source_mode") == "locked_snapshot")
+        roi = round(net / cost, 4) if cost > 0 else 0.0
+        exp_roi = round(exp_rand_net / cost, 4) if cost > 0 else 0.0
+
+        consec_miss = 0
+        for r in reversed(rows):
+            if int(r["hit"]) == 1:
+                break
+            consec_miss += 1
+
+        summaries[pid] = {
+            "play_id": pid,
+            "name": label,
+            "issues_count": len(rows),
+            "locked_issues_count": locked_cnt,
+            "hits": hits,
+            "hit_rate": round(hits / len(rows), 4) if rows else 0.0,
+            "total_cost_rmb": cost,
+            "total_payout_rmb": payout,
+            "net_rmb": net,
+            "roi": roi,
+            "expected_random_net_rmb": exp_rand_net,
+            "expected_random_roi": exp_roi,
+            "consecutive_misses": consec_miss,
+            "recent_rows": list(reversed(rows[-20:])),
+        }
+    return summaries
 
 
 def compute_monthly_budget_metrics(
     ledger_rows: List[dict],
     reference_date_str: Optional[str] = None,
+    primary_play_id: str = "zu6",
 ) -> Dict[str, object]:
-    """按自然月与单一主力参考策略（优先 locked_zu6，其次 shadow_pick5_zu6）计算真实当月亏损与连黑期数。"""
+    """按自然月与单一主力参考玩法（默认组六 10注/20元）计算真实当月亏损与当前连黑期数。"""
     if not ledger_rows:
         return {
             "target_month": (reference_date_str or "")[:7] or "-",
-            "reference_strategy": "shadow_pick5_zu6",
+            "reference_strategy": f"model_{primary_play_id}",
             "month_cost_rmb": 0,
             "month_payout_rmb": 0,
             "month_loss_rmb": 0,
@@ -244,34 +305,30 @@ def compute_monthly_budget_metrics(
         }
 
     target_month = (reference_date_str or ledger_rows[-1].get("draw_date", ""))[:7]
-    locked_rows = [r for r in ledger_rows if str(r.get("strategy_id", "")).startswith("locked_")]
-    ref_strat = (
-        "locked_zu6"
-        if any(r.get("strategy_id") == "locked_zu6" for r in locked_rows)
-        else "shadow_pick5_zu6"
-    )
-    strat_rows = sorted(
-        [r for r in ledger_rows if r.get("strategy_id") == ref_strat],
-        key=lambda x: x.get("issue", ""),
+    play_rows = sorted(
+        [r for r in ledger_rows if r.get("play_id") == primary_play_id],
+        key=lambda x: str(x.get("issue", "")),
     )
 
-    month_rows = [r for r in strat_rows if str(r.get("draw_date", "")).startswith(target_month)]
+    month_rows = [r for r in play_rows if str(r.get("draw_date", "")).startswith(target_month)]
     month_cost = sum(int(r["cost_rmb"]) for r in month_rows)
     month_payout = sum(int(r["payout_rmb"]) for r in month_rows)
     month_loss = max(0, month_cost - month_payout)
 
     consecutive_misses = 0
-    for r in reversed(strat_rows):
+    for r in reversed(play_rows):
         if int(r["hit"]) == 1:
             break
         consecutive_misses += 1
 
+    locked_rows_count = sum(1 for r in ledger_rows if r.get("source_mode") == "locked_snapshot")
+
     return {
         "target_month": target_month,
-        "reference_strategy": ref_strat,
+        "reference_strategy": f"model_{primary_play_id}",
         "month_cost_rmb": month_cost,
         "month_payout_rmb": month_payout,
         "month_loss_rmb": month_loss,
         "consecutive_misses": consecutive_misses,
-        "locked_rows_count": len(locked_rows),
+        "locked_rows_count": locked_rows_count,
     }

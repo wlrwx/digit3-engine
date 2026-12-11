@@ -47,8 +47,12 @@ def run_selfcheck(root_dir: Path) -> bool:
 
         ledger_rows = load_ledger(root_dir, lot)
         for row in ledger_rows:
-            if row.get("strategy_id") == "shadow_corridor_watch":
-                print(f"[CRITICAL] [{lot}] 检测到旧版失真口径 shadow_corridor_watch，请重建账本。")
+            if str(row.get("strategy_id", "")).startswith("shadow_"):
+                print(f"[CRITICAL] [{lot}] 检测到旧版固定假策略账本行 {row.get('strategy_id')}，请重建账本。")
+                ok = False
+                break
+            if int(row.get("cost_rmb", 0) or 0) > int(strat.get("single_issue_budget_cap_rmb", 20)):
+                print(f"[CRITICAL] [{lot}] 账本存在超预算单期投注: {row.get('issue')} {row.get('play_id')} {row.get('cost_rmb')}元。")
                 ok = False
                 break
 

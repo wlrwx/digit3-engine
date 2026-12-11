@@ -23,12 +23,10 @@ from engine.prediction.morphology import (
 )
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.review.ledger import (
-    CORRIDOR_ZU6_COST_RMB,
-    CORRIDOR_ZU6_TICKETS,
     compute_monthly_budget_metrics,
     load_ledger,
-    settle_locked_snapshots,
-    settle_shadow_strategies,
+    settle_virtual_ledger,
+    summarize_ledger_by_play,
 )
 from engine.selfcheck import run_selfcheck
 from engine.sources.draw_loader import (
@@ -183,22 +181,24 @@ class TestDigit3Engine(unittest.TestCase):
             self.assertEqual(len(wf["equity_curve"]), 10)
             self.assertGreaterEqual(len(wf["tuning_suggestions"]), 4)
 
-    def test_real_locked_snapshot_settlement_and_honest_corridor_cost(self) -> None:
-        self.assertEqual(CORRIDOR_ZU6_TICKETS, 33)
-        self.assertEqual(CORRIDOR_ZU6_COST_RMB, 66)
-
+    def test_real_locked_snapshot_settlement_and_per_play_accounting(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             _copy_config_to_tmp(tmp_root)
-            draw = DrawRecord(
-                lottery="pl3", issue="2026251", draw_date="2026-12-07",
+            history_draw = DrawRecord(
+                lottery="pl3", issue="2026329", draw_date="2026-12-09",
+                d1=3, d2=1, d3=1, trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=40440390, is_promo=False, limit_note="", source_type="official_verified",
+            )
+            locked_draw = DrawRecord(
+                lottery="pl3", issue="2026330", draw_date="2026-12-10",
                 d1=3, d2=5, d3=7, trial_d1=None, trial_d2=None, trial_d3=None,
-                sales_rmb=30000000, is_promo=False, limit_note="", source_type="official_verified",
+                sales_rmb=39565384, is_promo=False, limit_note="", source_type="official_verified",
             )
             snap = lock_decision_snapshot(
                 tmp_root,
                 "pl3",
-                "2026251",
+                "2026330",
                 {
                     "plays": {
                         "zhixuan": {"numbers": ["357"], "tickets_count": 1, "cost_rmb": 2},
@@ -206,29 +206,31 @@ class TestDigit3Engine(unittest.TestCase):
                     }
                 },
             )
-            res = settle_locked_snapshots(tmp_root, "pl3", [draw])
+            res = settle_virtual_ledger(tmp_root, "pl3", [history_draw, locked_draw], recent_n=5)
             self.assertEqual(res["verified_snapshots"], 1)
             self.assertEqual(res["settled_locked"], 2)
 
             # 幂等复跑不重复记账
-            res2 = settle_locked_snapshots(tmp_root, "pl3", [draw])
+            res2 = settle_virtual_ledger(tmp_root, "pl3", [history_draw, locked_draw], recent_n=5)
             self.assertEqual(res2["settled_locked"], 0)
+            self.assertEqual(res2["settled_replay"], 0)
 
             rows = load_ledger(tmp_root, "pl3")
             self.assertEqual(len(rows), 2)
-            self.assertEqual(rows[0]["sha256_lock"], snap["sha256"])
-            self.assertEqual(rows[0]["hit"], "1")
-            self.assertEqual(rows[0]["payout_rmb"], "1040")
+            zx_row = [r for r in rows if r["play_id"] == "zhixuan"][0]
+            self.assertEqual(zx_row["source_mode"], "locked_snapshot")
+            self.assertEqual(zx_row["sha256_lock"], snap["sha256"])
+            self.assertEqual(zx_row["hit"], "1")
+            self.assertEqual(zx_row["payout_rmb"], "1040")
+            self.assertEqual(zx_row["picked_numbers"], "357")
 
-            # Shadow 基线结算校验主走廊真实成本 66 元
-            settle_shadow_strategies(tmp_root, "pl3", [draw], recent_n=5)
-            all_rows = load_ledger(tmp_root, "pl3")
-            corridor_rows = [r for r in all_rows if r["strategy_id"] == "shadow_corridor_zu6_all"]
-            self.assertEqual(len(corridor_rows), 1)
-            self.assertEqual(int(corridor_rows[0]["cost_rmb"]), 66)
+            by_play = summarize_ledger_by_play(rows)
+            self.assertEqual(by_play["zu6"]["total_cost_rmb"], 4)
+            self.assertEqual(by_play["zu6"]["locked_issues_count"], 1)
+            self.assertEqual(by_play["zhixuan"]["total_cost_rmb"], 2)
 
-            metrics = compute_monthly_budget_metrics(all_rows, reference_date_str="2026-12-07")
-            self.assertEqual(metrics["reference_strategy"], "locked_zu6")
+            metrics = compute_monthly_budget_metrics(rows, reference_date_str="2026-12-10")
+            self.assertEqual(metrics["reference_strategy"], "model_zu6")
             self.assertEqual(metrics["month_loss_rmb"], 0)
             self.assertEqual(metrics["consecutive_misses"], 0)
 
@@ -282,8 +284,7 @@ class TestDigit3Engine(unittest.TestCase):
                     lp.unlink()
             for lot in ("pl3", "fc3d"):
                 draws = load_draws(tmp_root, lot)
-                settle_locked_snapshots(tmp_root, lot, draws)
-                settle_shadow_strategies(tmp_root, lot, draws, recent_n=30)
+                settle_virtual_ledger(tmp_root, lot, draws, recent_n=30)
             out_path = build_site(tmp_root)
             self.assertTrue(out_path.exists())
             self.assertTrue(run_selfcheck(tmp_root))

@@ -389,13 +389,21 @@
 
       <div class="card">
         <h2>
-          <span>可审计结算账本（真实 SHA-256 锁盘 + 固定基线对照）</span>
-          <span class="tag" id="ledger-lock-count-tag">只追加账本</span>
+          <span>虚拟投注与可审计结算账本（按单个玩法独立核算，绝不混算）</span>
+          <span style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+            <button class="btn sm active" id="ledger-play-zu6" onclick="switchLedgerPlay('zu6')">组六(20元)</button>
+            <button class="btn sm" id="ledger-play-dantuo" onclick="switchLedgerPlay('dantuo')">胆拖(16元)</button>
+            <button class="btn sm" id="ledger-play-hezhi" onclick="switchLedgerPlay('hezhi')">和值(≤20元)</button>
+            <button class="btn sm" id="ledger-play-zhixuan" onclick="switchLedgerPlay('zhixuan')">直选(10元)</button>
+            <button class="btn sm" id="ledger-play-zu3" onclick="switchLedgerPlay('zu3')">组三(10元)</button>
+            <span class="tag" id="ledger-lock-count-tag">独立账本</span>
+          </span>
         </h2>
+        <p class="muted" style="margin:0 0 8px;">说明：开奖前已锁定 SHA-256 快照的期号标注为 <code>真实锁盘</code>；尚未锁盘的历史期使用严格无未来函数（draws[:t]）模型回放并如实标注为 <code>历史回放</code>。随机对照采用精确数学理论期望，避免单次抽签噪声。</p>
         <div class="kpi-row" id="shadow-kpis"></div>
         <div style="overflow-x:auto;">
           <table>
-            <thead><tr><th>期号</th><th>开奖号</th><th>策略名称</th><th>注数/成本</th><th>命中/奖金</th><th>策略净盈亏</th><th>随机对照</th><th>锁盘指纹</th></tr></thead>
+            <thead><tr><th>期号 / 日期</th><th>开奖号</th><th>虚拟投注号码</th><th>记录来源</th><th>注数/成本</th><th>命中/奖金</th><th>净盈亏</th><th>随机理论期望</th><th>锁盘指纹</th></tr></thead>
             <tbody id="ledger-tbody"></tbody>
           </table>
         </div>
@@ -414,6 +422,7 @@
     let APP_DATA = null;
     let CURRENT_LOTTERY = 'pl3';
     let CURRENT_WF_WINDOW = '10';
+    let CURRENT_LEDGER_PLAY = 'zu6';
     let LAST_FILTERED_NUMBERS = [];
 
     function escapeHtml(value) {
@@ -469,6 +478,56 @@
         if (el) el.classList.toggle('active', k === winKey);
       });
       renderWalkForward();
+    }
+
+    function switchLedgerPlay(playId) {
+      CURRENT_LEDGER_PLAY = playId;
+      ['zu6', 'dantuo', 'hezhi', 'zhixuan', 'zu3'].forEach(k => {
+        const el = document.getElementById('ledger-play-' + k);
+        if (el) el.classList.toggle('active', k === playId);
+      });
+      renderVirtualLedger();
+    }
+
+    function renderVirtualLedger() {
+      if (!APP_DATA) return;
+      const b = APP_DATA.lotteries[CURRENT_LOTTERY];
+      const vl = b.virtual_ledger;
+      if (!vl || !vl.by_play || !vl.by_play[CURRENT_LEDGER_PLAY]) return;
+      const s = vl.by_play[CURRENT_LEDGER_PLAY];
+
+      document.getElementById('ledger-lock-count-tag').textContent =
+        `${s.name} · 真实锁盘 ${s.locked_issues_count} 期 / 共 ${s.issues_count} 期`;
+      document.getElementById('shadow-kpis').innerHTML = `
+        <div class="kpi"><div class="label">累计虚拟投入（独立账户）</div><div class="val">${s.total_cost_rmb} 元</div></div>
+        <div class="kpi"><div class="label">累计奖金 / 命中</div><div class="val">${s.total_payout_rmb} 元 (${s.hits}/${s.issues_count}期)</div></div>
+        <div class="kpi"><div class="label">策略净盈亏 (ROI)</div><div class="val">${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</div></div>
+        <div class="kpi"><div class="label">同等注数随机理论期望</div><div class="val">${s.expected_random_net_rmb >= 0 ? '+' : ''}${s.expected_random_net_rmb} 元 (${(s.expected_random_roi * 100).toFixed(1)}%)</div></div>
+      `;
+      document.getElementById('ledger-tbody').innerHTML = (s.recent_rows || []).map(r => {
+        const isLocked = r.source_mode === 'locked_snapshot';
+        const srcBadge = isLocked
+          ? '<span class="tag OK">✅ 真实锁盘</span>'
+          : '<span class="tag">历史回放</span>';
+        const lockShort = isLocked && String(r.sha256_lock || '').length > 16
+          ? String(r.sha256_lock).slice(0, 12) + '...'
+          : (isLocked ? String(r.sha256_lock || '-') : '-');
+        const netNum = Number(r.net_rmb || 0);
+        const expNum = Number(r.expected_random_net_rmb || 0);
+        return `
+          <tr>
+            <td>${escapeHtml(r.issue)}<br><span class="muted">${escapeHtml(r.draw_date)}</span></td>
+            <td><code>${escapeHtml(r.draw_code)}</code></td>
+            <td><code>${escapeHtml(r.picked_numbers || '-')}</code></td>
+            <td>${srcBadge}</td>
+            <td>${r.tickets_count} 注 / ${r.cost_rmb} 元</td>
+            <td>${r.hit === '1' ? '<span class="chip hit">中 ' + r.payout_rmb + ' 元</span>' : '<span class="muted">未中</span>'}</td>
+            <td>${netNum >= 0 ? '+' : ''}${netNum} 元</td>
+            <td class="muted">${expNum >= 0 ? '+' : ''}${expNum.toFixed(2)} 元</td>
+            <td><code>${escapeHtml(lockShort)}</code></td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderBudgetGuard(b) {
@@ -812,33 +871,7 @@
         `;
       }).join('');
 
-      // Shadow + locked ledger
-      const sh = b.shadow_summary;
-      document.getElementById('ledger-lock-count-tag').textContent =
-        `真实锁盘结算 ${sh.locked_rows_count || 0} 条 · 总账本 ${sh.rows_count} 条`;
-      document.getElementById('shadow-kpis').innerHTML = `
-        <div class="kpi"><div class="label">累计虚拟投入</div><div class="val">${sh.total_cost_rmb} 元</div></div>
-        <div class="kpi"><div class="label">累计虚拟奖金</div><div class="val">${sh.total_payout_rmb} 元</div></div>
-        <div class="kpi"><div class="label">策略净盈亏</div><div class="val">${sh.net_rmb} 元</div></div>
-        <div class="kpi"><div class="label">同等概率机选基准净盈亏</div><div class="val">${sh.baseline_random_net_rmb} 元</div></div>
-      `;
-      document.getElementById('ledger-tbody').innerHTML = sh.recent_ledger.map(r => {
-        const lockShort = String(r.sha256_lock || '').length > 16
-          ? String(r.sha256_lock).slice(0, 12) + '...'
-          : String(r.sha256_lock || '-');
-        return `
-          <tr>
-            <td>${escapeHtml(r.issue)}</td>
-            <td><code>${escapeHtml(r.draw_code)}</code></td>
-            <td>${escapeHtml(r.strategy_name)}</td>
-            <td>${r.tickets_count} 注 / ${r.cost_rmb} 元</td>
-            <td>${r.hit === '1' ? '中奖 ' + r.payout_rmb + ' 元' : '未中'}</td>
-            <td>${r.net_rmb} 元</td>
-            <td>${r.baseline_random_net_rmb} 元</td>
-            <td><code>${escapeHtml(lockShort)}</code></td>
-          </tr>
-        `;
-      }).join('');
+      renderVirtualLedger();
     }
 
     function getDigitScores() {

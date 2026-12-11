@@ -1,91 +1,151 @@
-issue,draw_date,draw_code,strategy_id,strategy_name,tickets_count,cost_rmb,hit,payout_rmb,net_rmb,baseline_random_net_rmb,sha256_lock,settled_at_utc
-2026300,2026-11-10,190,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026300,2026-11-10,190,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026300,2026-11-10,190,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026301,2026-11-11,849,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026301,2026-11-11,849,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026301,2026-11-11,849,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026302,2026-11-12,428,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026302,2026-11-12,428,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026302,2026-11-12,428,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026303,2026-11-13,069,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026303,2026-11-13,069,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026303,2026-11-13,069,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026304,2026-11-14,823,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026304,2026-11-14,823,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026304,2026-11-14,823,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026305,2026-11-15,200,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026305,2026-11-15,200,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026305,2026-11-15,200,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026306,2026-11-16,432,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,153,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026306,2026-11-16,432,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026306,2026-11-16,432,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026307,2026-11-17,601,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026307,2026-11-17,601,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026307,2026-11-17,601,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026308,2026-11-18,041,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026308,2026-11-18,041,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026308,2026-11-18,041,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026309,2026-11-19,156,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026309,2026-11-19,156,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026309,2026-11-19,156,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026310,2026-11-20,318,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026310,2026-11-20,318,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026310,2026-11-20,318,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026311,2026-11-21,815,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026311,2026-11-21,815,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026311,2026-11-21,815,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026312,2026-11-22,408,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026312,2026-11-22,408,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026312,2026-11-22,408,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,107,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026313,2026-11-23,346,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026313,2026-11-23,346,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,1,173,157,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026313,2026-11-23,346,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026314,2026-11-24,584,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026314,2026-11-24,584,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026314,2026-11-24,584,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026315,2026-11-25,766,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026315,2026-11-25,766,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026315,2026-11-25,766,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026316,2026-11-26,145,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,153,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026316,2026-11-26,145,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026316,2026-11-26,145,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,107,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026317,2026-11-27,300,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026317,2026-11-27,300,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026317,2026-11-27,300,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026318,2026-11-28,226,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026318,2026-11-28,226,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026318,2026-11-28,226,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026319,2026-11-29,567,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026319,2026-11-29,567,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026319,2026-11-29,567,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026320,2026-11-30,370,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026320,2026-11-30,370,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026320,2026-11-30,370,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026321,2026-12-01,089,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,153,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026321,2026-12-01,089,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026321,2026-12-01,089,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026322,2026-12-02,784,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026322,2026-12-02,784,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026322,2026-12-02,784,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026323,2026-12-03,683,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026323,2026-12-03,683,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,1,173,157,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026323,2026-12-03,683,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,107,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026324,2026-12-04,223,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026324,2026-12-04,223,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026324,2026-12-04,223,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026325,2026-12-05,943,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026325,2026-12-05,943,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026325,2026-12-05,943,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026326,2026-12-06,136,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026326,2026-12-06,136,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,1,173,157,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026326,2026-12-06,136,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026327,2026-12-07,768,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026327,2026-12-07,768,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026327,2026-12-07,768,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026328,2026-12-08,853,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,1,173,153,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026328,2026-12-08,853,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,-16,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026328,2026-12-08,853,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,1,173,107,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026329,2026-12-09,820,shadow_pick5_zu6,基线·10选5半包组六（10注/20元）,10,20,0,0,-20,-20,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026329,2026-12-09,820,shadow_two_dan_zu6,基线·双胆全拖组六（8注/16元）,8,16,0,0,-16,157,baseline_fixed_no_lock,2026-12-10T09:06:09Z
-2026329,2026-12-09,820,shadow_corridor_zu6_all,基线·主走廊组六全包（33注/66元，超预算对照）,33,66,0,0,-66,-66,baseline_fixed_no_lock,2026-12-10T09:06:09Z
+issue,draw_date,draw_code,play_id,strategy_id,strategy_name,source_mode,picked_numbers,tickets_count,cost_rmb,hit,payout_rmb,net_rmb,expected_random_net_rmb,sha256_lock,settled_at_utc
+2026301,2026-11-11,849,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026301,2026-11-11,849,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026301,2026-11-11,849,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 158 068 167...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026301,2026-11-11,849,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 283 165 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026301,2026-11-11,849,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 112 122 118,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026302,2026-11-12,428,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026302,2026-11-12,428,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026302,2026-11-12,428,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 158 068 167...,10,20,1,173,153,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026302,2026-11-12,428,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 165 932 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026302,2026-11-12,428,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 339 336,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026303,2026-11-13,069,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[12389]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026303,2026-11-13,069,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026303,2026-11-13,069,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 158 068 248...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026303,2026-11-13,069,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 922 932 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026303,2026-11-13,069,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 339 336,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026304,2026-11-14,823,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[12368]→10注,10,20,1,173,153,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026304,2026-11-14,823,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026304,2026-11-14,823,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 068 158 167...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026304,2026-11-14,823,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 165 186 166,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026304,2026-11-14,823,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 166 266 366,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026305,2026-11-15,200,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[12368]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026305,2026-11-15,200,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026305,2026-11-15,200,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 068 158 167...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026305,2026-11-15,200,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 165 186 166,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026305,2026-11-15,200,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 166 266 366,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026306,2026-11-16,432,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01236]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026306,2026-11-16,432,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026306,2026-11-16,432,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 068 158 167...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026306,2026-11-16,432,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,165 183 166 185 862,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026306,2026-11-16,432,zu3,model_zu3,组三（对子精选）,walk_forward_replay,166 229 228 266 066,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026307,2026-11-17,601,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[12368]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026307,2026-11-17,601,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026307,2026-11-17,601,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 158 068 248...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026307,2026-11-17,601,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 165 862 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026307,2026-11-17,601,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 336 339,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026308,2026-11-18,041,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01239]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026308,2026-11-18,041,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026308,2026-11-18,041,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 149 167 068...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026308,2026-11-18,041,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 186 832 165,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026308,2026-11-18,041,zu3,model_zu3,组三（对子精选）,walk_forward_replay,229 228 339 336 338,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026309,2026-11-19,156,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01239]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026309,2026-11-19,156,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026309,2026-11-19,156,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 149 158 248...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026309,2026-11-19,156,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 832 831 842,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026309,2026-11-19,156,zu3,model_zu3,组三（对子精选）,walk_forward_replay,229 228 339 338 112,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026310,2026-11-20,318,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,1,173,153,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026310,2026-11-20,318,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026310,2026-11-20,318,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 149 248 158...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026310,2026-11-20,318,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 832 842 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026310,2026-11-20,318,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 339 112,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026311,2026-11-21,815,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026311,2026-11-21,815,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026311,2026-11-21,815,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 149 248 158...,10,20,1,173,153,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026311,2026-11-21,815,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 842 186 922,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026311,2026-11-21,815,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 112 339,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026312,2026-11-22,408,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026312,2026-11-22,408,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026312,2026-11-22,408,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 239 149 158 248...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026312,2026-11-22,408,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 186 842 922,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026312,2026-11-22,408,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 112 011 122,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026313,2026-11-23,346,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026313,2026-11-23,346,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026313,2026-11-23,346,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 248 158 149 239...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026313,2026-11-23,346,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 186 842 922,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026313,2026-11-23,346,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 112 122 118,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026314,2026-11-24,584,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026314,2026-11-24,584,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,2]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026314,2026-11-24,584,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 149 158 248 239...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026314,2026-11-24,584,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 186 148 842,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026314,2026-11-24,584,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 112 118,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026315,2026-11-25,766,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026315,2026-11-25,766,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026315,2026-11-25,766,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 149 248 158 239...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026315,2026-11-25,766,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 842 841 148,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026315,2026-11-25,766,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 229 338 339 118,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026316,2026-11-26,145,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01238]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026316,2026-11-26,145,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026316,2026-11-26,145,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和12: 138 129 048 156...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026316,2026-11-26,145,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,183 185 186 841 148,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026316,2026-11-26,145,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 118 112 011 188,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026317,2026-11-27,300,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01248]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026317,2026-11-27,300,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026317,2026-11-27,300,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 158 248 068 149...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026317,2026-11-27,300,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,185 183 841 186 148,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026317,2026-11-27,300,zu3,model_zu3,组三（对子精选）,walk_forward_replay,228 118 011 188 112,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026318,2026-11-28,226,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026318,2026-11-28,226,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[1,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026318,2026-11-28,226,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 068 158 248 149...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026318,2026-11-28,226,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,185 843 183 841 186,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026318,2026-11-28,226,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 336 118 188 011,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026319,2026-11-29,567,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026319,2026-11-29,567,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026319,2026-11-29,567,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 068 248 158 149...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026319,2026-11-29,567,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,185 186 346 843 183,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026319,2026-11-29,567,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 336 088 008 188,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026320,2026-11-30,370,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01368]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026320,2026-11-30,370,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,1]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026320,2026-11-30,370,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 068 158 248 149...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026320,2026-11-30,370,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,185 186 385 346 165,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026320,2026-11-30,370,zu3,model_zu3,组三（对子精选）,walk_forward_replay,066 166 366 266 001,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026321,2026-12-01,089,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01368]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026321,2026-12-01,089,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,1]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026321,2026-12-01,089,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和14: 068 158 248 149...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026321,2026-12-01,089,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,186 346 381 185 385,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026321,2026-12-01,089,zu3,model_zu3,组三（对子精选）,walk_forward_replay,066 166 366 266 001,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026322,2026-12-02,784,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026322,2026-12-02,784,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,1]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026322,2026-12-02,784,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 148 058 238 049...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026322,2026-12-02,784,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,381 185 346 186 385,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026322,2026-12-02,784,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 336 001 008 011,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026323,2026-12-03,683,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01248]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026323,2026-12-03,683,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026323,2026-12-03,683,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 148 058 238 049...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026323,2026-12-03,683,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,381 185 186 385 346,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026323,2026-12-03,683,zu3,model_zu3,组三（对子精选）,walk_forward_replay,448 008 088 001 188,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026324,2026-12-04,223,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[01468]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026324,2026-12-04,223,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026324,2026-12-04,223,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 148 058 238 049...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026324,2026-12-04,223,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,381 346 186 385 383,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026324,2026-12-04,223,zu3,model_zu3,组三（对子精选）,walk_forward_replay,448 008 088 001 004,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026325,2026-12-05,943,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[02348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026325,2026-12-05,943,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026325,2026-12-05,943,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 238 148 058 049...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026325,2026-12-05,943,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,383 381 346 186 385,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026325,2026-12-05,943,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 448 336 008 088,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026326,2026-12-06,136,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[02348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026326,2026-12-06,136,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026326,2026-12-06,136,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 238 058 148 346...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026326,2026-12-06,136,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,383 183 186 385 483,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026326,2026-12-06,136,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 228 336 008 088,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026327,2026-12-07,768,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[02348]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026327,2026-12-07,768,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026327,2026-12-07,768,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 238 148 058 346...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026327,2026-12-07,768,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,383 183 186 346 385,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026327,2026-12-07,768,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 228 336 088 008,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026328,2026-12-08,853,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[03468]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026328,2026-12-08,853,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[0,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026328,2026-12-08,853,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 238 058 148 346...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026328,2026-12-08,853,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,383 346 186 385 348,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026328,2026-12-08,853,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 066 336 366 266,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026329,2026-12-09,820,zu6,model_zu6,组六（10选5半包复式）,walk_forward_replay,5码[03468]→10注,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026329,2026-12-09,820,dantuo,model_dantuo,胆拖（不定位2胆全拖）,walk_forward_replay,"双胆[3,8]拖全→8注",8,16,0,0,-16,-7.70,replay_no_prelock,2026-12-11T01:46:38Z
+2026329,2026-12-09,820,hezhi,model_hezhi,和值（主走廊组六精选）,walk_forward_replay,和13: 238 346 148 058...,10,20,0,0,-20,-9.62,replay_no_prelock,2026-12-11T01:46:38Z
+2026329,2026-12-09,820,zhixuan,model_zhixuan,直选（定位精选）,walk_forward_replay,346 383 348 186 183,5,10,0,0,-10,-4.80,replay_no_prelock,2026-12-11T01:46:38Z
+2026329,2026-12-09,820,zu3,model_zu3,组三（对子精选）,walk_forward_replay,338 336 366 066 266,5,10,0,0,-10,-4.81,replay_no_prelock,2026-12-11T01:46:38Z
+2026330,2026-12-10,144,zu6,model_zu6,组六（10选5半包复式）,locked_snapshot,034 036 038 046 等10注,10,20,0,0,-20,-9.62,31d68aa58a55179af5709333e9f1ef1c5605defb81c60b3ed8076112689dea65,2026-12-11T01:46:38Z
+2026330,2026-12-10,144,dantuo,model_dantuo,胆拖（不定位2胆全拖）,locked_snapshot,018 028 038 048 等8注,8,16,0,0,-16,-7.70,31d68aa58a55179af5709333e9f1ef1c5605defb81c60b3ed8076112689dea65,2026-12-11T01:46:38Z
+2026330,2026-12-10,144,hezhi,model_hezhi,和值（主走廊组六精选）,locked_snapshot,048 138 246 039 等10注,10,20,0,0,-20,-9.62,31d68aa58a55179af5709333e9f1ef1c5605defb81c60b3ed8076112689dea65,2026-12-11T01:46:38Z
+2026330,2026-12-10,144,zhixuan,model_zhixuan,直选（定位精选）,locked_snapshot,843 826 823 346 426,5,10,0,0,-10,-4.80,31d68aa58a55179af5709333e9f1ef1c5605defb81c60b3ed8076112689dea65,2026-12-11T01:46:38Z
+2026330,2026-12-10,144,zu3,model_zu3,组三（对子精选）,locked_snapshot,338 066 336 366 266,5,10,0,0,-10,-4.81,31d68aa58a55179af5709333e9f1ef1c5605defb81c60b3ed8076112689dea65,2026-12-11T01:46:38Z

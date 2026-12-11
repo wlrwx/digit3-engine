@@ -2,8 +2,10 @@ import argparse
 from pathlib import Path
 
 from engine.build_site import build_site
-from engine.review.ledger import settle_locked_snapshots, settle_shadow_strategies
-from engine.sources.draw_loader import load_draws
+from engine.prediction.recommender import RecommenderParams
+from engine.review.ledger import settle_virtual_ledger
+from engine.sources.draw_loader import load_draws, load_lottery_configs
+from engine.strategy.budget_guard import load_strategy_config
 
 
 def main() -> None:
@@ -14,15 +16,27 @@ def main() -> None:
 
     root_dir = Path(__file__).resolve().parent.parent
     targets = ["pl3", "fc3d"] if args.lottery == "all" else [args.lottery]
+    cfgs = load_lottery_configs(root_dir)
+    strategy_cfg = load_strategy_config(root_dir)
+    params = RecommenderParams(
+        budget_cap_rmb=int(strategy_cfg.get("single_issue_budget_cap_rmb", 20)),
+    )
 
     for lot in targets:
         draws = load_draws(root_dir, lot)
-        locked_res = settle_locked_snapshots(root_dir, lot, draws)
-        shadow_res = settle_shadow_strategies(root_dir, lot, draws, recent_n=args.settle_recent)
+        hezhi_prizes = cfgs[lot].get("hezhi_prizes_rmb") if lot == "fc3d" else None
+        res = settle_virtual_ledger(
+            root_dir,
+            lot,
+            draws,
+            recent_n=args.settle_recent,
+            params=params,
+            fc3d_hezhi_prizes=hezhi_prizes,
+        )
         print(
             f"[{lot}] 已加载 {len(draws)} 期历史开奖；"
-            f"真实锁盘核验 {locked_res['verified_snapshots']} 期（新增结算 {locked_res['settled_locked']} 条），"
-            f"基线影子账本新增 {shadow_res['settled_new']} 条。"
+            f"真实锁盘核验 {res['verified_snapshots']} 期（新增锁盘结算 {res['settled_locked']} 条），"
+            f"历史无未来函数模型回放新增 {res['settled_replay']} 条，账本共 {res['total_rows']} 条。"
         )
 
     out_path = build_site(root_dir)
