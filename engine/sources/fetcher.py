@@ -16,6 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -41,6 +42,18 @@ CSV_HEADER = [
     "limit_note",
     "source_type",
 ]
+
+BEIJING_TZ = timezone(timedelta(hours=8))
+
+
+def _is_future_date(raw_date: str) -> bool:
+    """开奖日期晚于今天（北京时间）说明该期尚未开奖，绝不能入库。"""
+    try:
+        d = date.fromisoformat(str(raw_date).strip()[:10])
+    except (ValueError, TypeError):
+        return False
+    return d > datetime.now(BEIJING_TZ).date()
+
 
 DEFAULT_UA = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -305,6 +318,9 @@ def fetch_official_pl3_page(page_size: int = 30, page_no: int = 1) -> List[RawDr
         if len(raw_num) != 3:
             continue
         draw_date = str(item.get("lotteryDrawTime", "")).strip()[:10]
+        if _is_future_date(draw_date):
+            # 未开奖期号（接口预排期）不得入库，否则会污染历史序列与锁盘推算
+            continue
         issue = normalize_issue(str(item.get("lotteryDrawNum", "")).strip(), draw_date)
         sales_str = str(item.get("totalSaleAmount", "0") or "0").replace(",", "").strip()
         results.append(
@@ -344,6 +360,8 @@ def fetch_official_fc3d_page(page_size: int = 30, page_no: int = 1) -> List[RawD
         if len(parts) != 3:
             continue
         draw_date = str(item.get("date", "")).strip()[:10]
+        if _is_future_date(draw_date):
+            continue
         issue = normalize_issue(str(item.get("code", "")).strip(), draw_date)
         sales_raw = item.get("sales") or item.get("totalSales") or "0"
         sales_str = str(sales_raw).replace(",", "").strip()
@@ -436,4 +454,8 @@ def fetch_secondary_500(lottery: str, limit: int = 30) -> List[RawDrawCandidate]
         raise ValueError(f"不支持的彩种: {lottery}")
 
     html_text = _http_get_text(url, headers={"Referer": referer})
-    return parse_500_history_html(lottery, html_text)
+    results = parse_500_history_html(lottery, html_text)
+    if not results:
+        # 页面结构变更时正则解析会静默返回空列表；若不拦截，会被误判为"辅源无数据"而悄悄降级单源
+        raise RuntimeError(f"500.com 辅源解析结果为空（页面结构可能已变更）: {url}")
+    return results
