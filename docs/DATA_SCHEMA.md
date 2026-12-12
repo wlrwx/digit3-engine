@@ -30,8 +30,11 @@
 
 ## 2. 决策锁盘快照（开奖前生成）
 - 路径：`data/<lottery>/snapshots/<issue>.json`
-- 核心字段：`lottery`、`target_issue`、`locked_at_utc`、`strategies`（`radars` + `plays` 五大玩法的具体号码/注数/成本）、`sha256`（对 `lottery + target_issue + strategies` 做哈希锁定）。
+- 核心字段：`schema_version`（v2）、`lottery`、`target_issue`、`locked_at_utc`、`strategies`（`radars` + `plays` 五大玩法的具体号码/注数/成本）、`prev_sha256`（前一期快照的 `sha256`，首个为 `GENESIS`）、`sha256`。
+  - **v2** 的哈希覆盖 `schema_version / lottery / target_issue / strategies / locked_at_utc / prev_sha256`，形成哈希链。
+  - **v1**（无 `schema_version`，历史遗留）的哈希只覆盖 `lottery / target_issue / strategies`，时间戳不受保护；仍可校验，自检给出一条说明性 WARN。
 - 完整性：`verify_snapshot_integrity()` 复算哈希；**校验失败的快照一律不采信**，该期降级为回放并在账本标注 `replay_snapshot_tampered`，同时 `engine.selfcheck` 以 CRITICAL 让流程失败。
+  `verify_chain()` 检查哈希链断裂与 v2 之后出现 v1（降级）；已开奖期的 `locked_at_utc` 必须早于开奖日 20:00（北京时间）。详见 `docs/INTEGRITY.md`。
 
 ## 3. 虚拟结算账本（按玩法独立核算）
 - 路径：`data/<lottery>/ledger.csv`
@@ -49,8 +52,10 @@
 | `expected_random_net_rmb` | 同等注数**理论**随机期望净盈亏（非单次随机抽签） |
 | `sha256_lock` | 锁盘指纹；回放行标注 `replay_no_prelock` 或 `replay_snapshot_tampered` |
 | `settled_at_utc` | 结算时间（UTC） |
+| `prize_rmb` | 该行结算使用的**实际单注奖金**（派奖期 = 基础奖金 + 加奖）；旧行为空，视为基础奖金（1040/346/173） |
 
-- 结算原则：**幂等结算**——同一 `(issue, play_id)` 已结算则跳过，绝不重复记账；若后续发现真实开奖前锁盘，会把已有回放行**升级**为 `locked_snapshot`。
+- 派奖期：`draws.csv` 中 `is_promo=1` 的开奖期按 `config/strategy.json` 的 `bonus_promo` 加奖（`by_issue[期号]` 优先，否则 `uplift_rmb`；`enabled` 只控制下一期预测模板的试算）。事后补标 `is_promo` 时，已结算行因 `prize_rmb` 与新口径不一致会自动重结算；`is_promo` 期未配置加奖金额时 `selfcheck` 给出 WARN。
+- 结算原则：**幂等结算**——同一 `(issue, play_id)` 已结算且奖金口径未变则跳过，绝不重复记账；若后续发现真实开奖前锁盘，会把已有回放行**升级**为 `locked_snapshot`。
 
 ## 4. 构建产物（不入库）
 - `web/data/latest.json`：由 `python -m engine.main` 生成，**已加入 `.gitignore`**，仅作为 GitHub Pages artifact 上传。

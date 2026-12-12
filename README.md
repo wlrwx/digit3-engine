@@ -23,11 +23,11 @@ digit3-engine/
 ├── .github/workflows/      # ci.yml（Ruff + 单测 + 自检）+ daily-forecast.yml（同步 + 结算 + Pages发布）+ pages.yml
 ├── config/                 # lotteries.json / strategy.json / experiments.json
 ├── data/                   # pl3/ 与 fc3d/ 物理隔离的 draws.csv、snapshots/、ledger.csv
-├── docs/                   # UI_DESIGN.md / EXPERIMENT_REGISTRY.md / DATA_SCHEMA.md / BACKTEST_REVIEW.md / RULES_REFERENCE.md
+├── docs/                   # UI_DESIGN.md / EXPERIMENT_REGISTRY.md / DATA_SCHEMA.md / BACKTEST_REVIEW.md / RULES_REFERENCE.md（含各玩法返奖率表）/ INTEGRITY.md（锁盘哈希链）
 ├── engine/
 │   ├── sources/            # draw_loader.py（隔离加载与跨年期号）+ fetcher.py（双源抓取与交叉核验）
 │   ├── prediction/         # morphology.py（全维度切号与组选去重）+ stats.py + recommender.py（五大玩法生成）
-│   ├── strategy/           # play_templates.py（圈内手法速算）+ budget_guard.py（月度止损与连黑熔断）
+│   ├── strategy/           # play_templates.py（圈内手法速算）+ budget_guard.py（月度止损与连黑熔断）+ rtp_table.py（各玩法返奖率精确表）+ prizes.py（派奖期按期奖金）
 │   ├── backtest/           # walk_forward.py（多窗口滚动回测与曲线）+ experiments.py（精确二项冻结实验）
 │   ├── integrity/          # lock_chain.py（SHA-256防篡改锁盘）
 │   ├── review/             # ledger.py（真实锁盘结算 + 固定基线对照 + 月度风控统计）
