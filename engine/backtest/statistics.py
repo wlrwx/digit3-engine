@@ -119,6 +119,49 @@ def poisson_binomial_pmf(probs: Sequence[float]) -> List[float]:
     return dist
 
 
+def poisson_binomial_two_sided_p(k: int, pmf: Sequence[float]) -> float:
+    """基于精确分布 pmf 的双侧检验 p 值（对所有概率不大于观测值的结局求和）。
+
+    与 two_sided_binomial_p 的口径一致，但允许各期成功概率不同（泊松二项分布），
+    用于每期覆盖率会随历史变化的玩法（如和值走廊），避免用单一概率近似。
+    """
+    if not pmf or k < 0 or k >= len(pmf):
+        return 1.0
+    p_obs = pmf[k]
+    tol = 1e-12
+    total = sum(pk for pk in pmf if pk <= p_obs + tol)
+    return round(min(1.0, total), 6)
+
+
+def longest_run_at_least_prob(n: int, p_event: float, r: int) -> float:
+    """n 次独立试验中，出现至少一段长度 >= r 的连续\"事件\"的精确概率（有限状态 DP）。
+
+    用途：把\"最大连黑 >= 熔断阈值\"放回纯随机下评估，区分\"风险事实\"与\"策略缺陷证据\"。
+    """
+    if r <= 0:
+        return 1.0
+    if n < r or p_event <= 0.0:
+        return 0.0
+    if p_event >= 1.0:
+        return 1.0
+    # state[j]：当前连续事件长度为 j（j < r）且尚未达到 r 的概率
+    state = [0.0] * r
+    state[0] = 1.0
+    hit = 0.0
+    for _ in range(n):
+        nxt = [0.0] * r
+        for j, pj in enumerate(state):
+            if pj == 0.0:
+                continue
+            nxt[0] += pj * (1.0 - p_event)
+            if j + 1 == r:
+                hit += pj * p_event
+            else:
+                nxt[j + 1] += pj * p_event
+        state = nxt
+    return round(min(1.0, hit), 6)
+
+
 def distribution_quantile(pmf: Sequence[float], q: float) -> int:
     """离散分布分位数：返回满足累积概率 >= q 的最小 k。"""
     if not pmf:

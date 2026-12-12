@@ -21,8 +21,11 @@ from engine.backtest.statistics import (
     clopper_pearson_ci,
     distribution_quantile,
     holm_bonferroni,
+    longest_run_at_least_prob,
     poisson_binomial_pmf,
+    poisson_binomial_two_sided_p,
     run_randomness_baseline,
+    two_sided_binomial_p,
 )
 from engine.backtest.walk_forward import run_walk_forward_backtest
 from engine.build_site import build_site
@@ -549,6 +552,73 @@ class TestDigit3Engine(unittest.TestCase):
             lines[1] = lines[1].replace("official_verified", "demo_snapshot")
             csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
             self.assertFalse(run_selfcheck(tmp_root, today=date(2026, 12, 11)))
+
+    def test_poisson_binomial_p_matches_binomial_and_handles_varying_probs(self) -> None:
+        # 各期概率恒定时，必须与精确二项检验完全一致
+        for n, k, p0 in ((30, 4, 0.06), (100, 3, 0.015), (30, 0, 0.005)):
+            pmf = poisson_binomial_pmf([p0] * n)
+            self.assertAlmostEqual(poisson_binomial_two_sided_p(k, pmf), two_sided_binomial_p(k, n, p0), places=6)
+        # 概率不同（0.054 / 0.06 混合）时 p 值是合法概率，且观测在众数处时 p = 1
+        pmf = poisson_binomial_pmf([0.054] * 10 + [0.06] * 20)
+        mode = max(range(len(pmf)), key=lambda i: pmf[i])
+        self.assertEqual(poisson_binomial_two_sided_p(mode, pmf), 1.0)
+        self.assertLess(poisson_binomial_two_sided_p(len(pmf) - 1, pmf), 1e-6)
+        self.assertEqual(poisson_binomial_two_sided_p(5, []), 1.0)
+
+    def test_longest_run_probability_matches_brute_force(self) -> None:
+        import itertools
+
+        def brute(n: int, p: float, r: int) -> float:
+            total = 0.0
+            for seq in itertools.product((0, 1), repeat=n):
+                run = best = 0
+                for v in seq:
+                    run = run + 1 if v else 0
+                    best = max(best, run)
+                if best >= r:
+                    total += p ** sum(seq) * (1 - p) ** (n - sum(seq))
+            return total
+
+        for n, p, r in ((3, 0.5, 2), (10, 0.875, 4), (12, 0.3, 3), (8, 0.875, 8)):
+            self.assertAlmostEqual(longest_run_at_least_prob(n, p, r), brute(n, p, r), places=5)
+        self.assertEqual(longest_run_at_least_prob(5, 0.5, 6), 0.0)
+        self.assertEqual(longest_run_at_least_prob(5, 0.5, 0), 1.0)
+
+    def test_walk_forward_multiple_testing_fields_and_false_alarm_control(self) -> None:
+        draws = load_draws(ROOT_DIR, "pl3")
+        wf = run_walk_forward_backtest("pl3", draws, eval_days=30)
+        self.assertEqual(wf["multiple_testing"]["family_size"], 5)
+        for s in wf["play_summaries"].values():
+            self.assertGreaterEqual(s["vs_random_p_holm"], s["vs_random_p_value"])
+            self.assertLessEqual(s["vs_random_q_bh"], s["vs_random_p_holm"] + 1e-9)
+            self.assertEqual(s["significant_after_correction"], s["vs_random_p_holm"] < 0.05)
+
+        # 纯随机开奖序列：校正后的误报次数必须明显少于“逐玩法越界”的误报次数（固定种子，结果确定）
+        raw_alarm = corrected_alarm = 0
+        for seed in range(60):
+            rng = random.Random(seed)
+            fake = [
+                DrawRecord("pl3", f"2025{i + 1:03d}", "2025-01-01", rng.randrange(10), rng.randrange(10),
+                           rng.randrange(10), None, None, None, 0, False, "", "official")
+                for i in range(200)
+            ]
+            res = run_walk_forward_backtest("pl3", fake, eval_days=30)
+            sums = res["play_summaries"].values()
+            raw_alarm += any(not s["within_random_band"] for s in sums)
+            corrected_alarm += any(s["significant_after_correction"] for s in sums)
+        self.assertLess(corrected_alarm, raw_alarm)
+        self.assertLessEqual(corrected_alarm / 60, 0.12)
+
+    def test_exp02_streak_probability_under_null(self) -> None:
+        exp2 = run_exp02_half_pack_chase(load_draws(ROOT_DIR, "pl3"))
+        p_breaker = exp2["p_streak_ge_breaker_under_null"]
+        p_obs = exp2["p_streak_ge_observed_under_null"]
+        self.assertTrue(0.0 <= p_breaker <= 1.0 and 0.0 <= p_obs <= 1.0)
+        if exp2["max_consecutive_miss"] >= exp2["circuit_breaker_threshold"]:
+            self.assertLessEqual(p_obs, p_breaker)
+        # 没有任何触发时不应报告连黑概率异常
+        empty = run_exp02_half_pack_chase(load_draws(ROOT_DIR, "pl3")[:10])
+        self.assertEqual(empty["p_streak_ge_breaker_under_null"], 0.0)
 
     def test_fetcher_rejects_future_draw_date(self) -> None:
         from engine.sources.fetcher import _is_future_date

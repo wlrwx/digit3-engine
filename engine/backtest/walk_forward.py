@@ -16,9 +16,11 @@
 from typing import Dict, List, Optional, Tuple
 
 from engine.backtest.statistics import (
+    benjamini_hochberg,
     clopper_pearson_ci,
     distribution_quantile,
-    two_sided_binomial_p,
+    holm_bonferroni,
+    poisson_binomial_two_sided_p,
 )
 from engine.prediction.morphology import combo_group_type, combo_span, combo_sum
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
@@ -30,6 +32,9 @@ PLAY_ORDER = ("zhixuan", "hezhi", "dantuo", "zu3", "zu6")
 BAND_LOW_Q = 0.05
 BAND_HIGH_Q = 0.95
 PRIMARY_PLAY = "zu6"
+
+# 多重比较校正显著性水平：同一窗口内对五大玩法同时检验，按 Holm-Bonferroni 控制 FWER
+CORRECTED_ALPHA = 0.05
 
 
 def _check_play_hit(play_id: str, play_obj: dict, actual: DrawRecord) -> bool:
@@ -67,19 +72,36 @@ def _diagnose_tuning_suggestions(
 
     total_net = sum(s["net_rmb"] for s in play_summaries.values())
     total_rand_net = sum(s["random_expected_net_rmb"] for s in play_summaries.values())
-    outside = [
+    outside_raw = [
         s["name"] for s in play_summaries.values() if not s.get("within_random_band", True)
+    ]
+    # 五个玩法同时检验时，单玩法 5%~95% 区间的“逐个越界”会被多重比较放大（纯随机数据下
+    # 约 11%~19% 的窗口至少有一个玩法越界）。是否需要排查实现，以 Holm 校正后的结论为准。
+    outside = [
+        s["name"] for s in play_summaries.values() if s.get("significant_after_correction", False)
     ]
     min_p = min(
         (s.get("vs_random_p_value", 1.0) for s in play_summaries.values()),
+        default=1.0,
+    )
+    min_p_holm = min(
+        (s.get("vs_random_p_holm", 1.0) for s in play_summaries.values()),
         default=1.0,
     )
 
     if outside:
         action = "先排查数据与实现错误（未来函数 / 口径不一致 / 成本记错），不要调参"
         reason_tail = (
-            f"有 {len(outside)} 个玩法（{'、'.join(outside)}）的累计盈亏落在随机 5%~95% 区间之外，"
-            f"最小精确 p 值 {min_p}。在独立样本外复现之前，这只能视为实现问题或多重比较噪声。"
+            f"有 {len(outside)} 个玩法（{'、'.join(outside)}）在 Holm 多重比较校正后仍显著偏离随机"
+            f"（最小原始 p={min_p}，最小 Holm p={min_p_holm}）。在独立样本外复现之前，"
+            "这只能视为实现问题或窗口内的偶然。"
+        )
+    elif outside_raw:
+        action = "保持 ≥ 0.75 或进一步提高至 0.85–0.95"
+        reason_tail = (
+            f"有 {len(outside_raw)} 个玩法（{'、'.join(outside_raw)}）的累计盈亏越出随机 5%~95% 区间，"
+            f"但五个玩法同时检验、Holm 校正后均不显著（最小原始 p={min_p}，最小 Holm p={min_p_holm}），"
+            "属于多重比较下的预期噪声，无需排查也不构成调参依据。"
         )
     else:
         action = "保持 ≥ 0.75 或进一步提高至 0.85–0.95"
@@ -286,8 +308,9 @@ def run_walk_forward_backtest(
         hits = item["hits"]
         ci_lo, ci_hi = clopper_pearson_ci(hits, days) if days > 0 else (0.0, 1.0)
         band_lo, band_hi = item["final_band"]
-        # 用"命中次数"做精确二项检验（各期理论概率相同），等价于与随机基线的显著性检验
-        vs_random_p = two_sided_binomial_p(hits, days, item["theoretical_hit_prob"]) if days > 0 else 1.0
+        # 用"命中次数"对泊松二项精确分布做双侧检验：每期覆盖率可能不同（如和值走廊 5/6 注摇摆），
+        # 不能用单一概率的二项分布近似（旧版取最后一期概率）。各期概率恒定时与二项检验完全一致。
+        vs_random_p = poisson_binomial_two_sided_p(hits, item["hit_dist"]) if days > 0 else 1.0
 
         play_summaries[pid] = {
             "play_id": pid,
@@ -298,6 +321,9 @@ def run_walk_forward_backtest(
             "hit_rate_ci95": [ci_lo, ci_hi],
             "theoretical_hit_prob": item["theoretical_hit_prob"],
             "vs_random_p_value": vs_random_p,
+            "vs_random_p_holm": 1.0,
+            "vs_random_q_bh": 1.0,
+            "significant_after_correction": False,
             "total_cost_rmb": cost,
             "total_payout_rmb": payout,
             "net_rmb": net,
@@ -307,6 +333,15 @@ def run_walk_forward_backtest(
             "random_band_net_rmb": [band_lo, band_hi],
             "within_random_band": band_lo <= net <= band_hi,
         }
+
+    # 同一窗口内五大玩法同时检验：Holm（FWER）与 BH（FDR）校正，裁决以 Holm 为准
+    raw_ps = [play_summaries[pid]["vs_random_p_value"] for pid in PLAY_ORDER]
+    holm_ps = holm_bonferroni(raw_ps)
+    bh_qs = benjamini_hochberg(raw_ps)
+    for pid, hp, bq in zip(PLAY_ORDER, holm_ps, bh_qs):
+        play_summaries[pid]["vs_random_p_holm"] = hp
+        play_summaries[pid]["vs_random_q_bh"] = bq
+        play_summaries[pid]["significant_after_correction"] = hp < CORRECTED_ALPHA
 
     suggestions = _diagnose_tuning_suggestions(lottery, play_summaries, params, eval_days)
     recent_daily = list(reversed(daily_records))[:max_daily_rows]
@@ -319,6 +354,11 @@ def run_walk_forward_backtest(
             if daily_records else "-"
         ),
         "band_quantiles": [BAND_LOW_Q, BAND_HIGH_Q],
+        "multiple_testing": {
+            "family_size": len(PLAY_ORDER),
+            "method": "holm_bonferroni",
+            "alpha": CORRECTED_ALPHA,
+        },
         "primary_play": PRIMARY_PLAY,
         "play_summaries": play_summaries,
         "equity_curve": equity_curve,

@@ -763,9 +763,12 @@
         const ci = s.hit_rate_ci95 || [0, 1];
         const band = s.random_band_net_rmb || [0, 0];
         const within = s.within_random_band !== false;
+        // 五玩法同时检验：越界但 Holm 校正后不显著，只算多重比较噪声（WARN），不当作异常
         const verdict = within
           ? `<span class="tag OK">与随机无异</span>`
-          : `<span class="tag HIGH">超出随机区间</span>`;
+          : (s.significant_after_correction === false
+            ? `<span class="tag WARN">越界·校正后不显著</span>`
+            : `<span class="tag HIGH">超出随机区间</span>`);
         return `
           <tr>
             <td>${escapeHtml(s.name)}</td>
@@ -777,7 +780,7 @@
             <td>${s.net_rmb >= 0 ? '+' : ''}${s.net_rmb} 元 (${(s.roi * 100).toFixed(1)}%)</td>
             <td>${s.random_expected_net_rmb >= 0 ? '+' : ''}${s.random_expected_net_rmb} 元 (${(s.random_expected_roi * 100).toFixed(1)}%)</td>
             <td class="muted">${band[0]} ~ ${band[1]} 元</td>
-            <td>${verdict}<br><span class="muted">p=${s.vs_random_p_value}</span></td>
+            <td>${verdict}<br><span class="muted">p=${s.vs_random_p_value}${s.vs_random_p_holm !== undefined ? ` / Holm ${s.vs_random_p_holm}` : ''}</span></td>
           </tr>
         `;
       }).join('');

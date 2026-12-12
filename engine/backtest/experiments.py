@@ -16,6 +16,7 @@ from engine.backtest.statistics import (
     clopper_pearson_ci,
     contingency_chi2,
     holm_bonferroni,
+    longest_run_at_least_prob,
     two_sided_binomial_p,
 )
 from engine.prediction.morphology import (
@@ -228,6 +229,15 @@ def run_exp02_half_pack_chase(
     # 维度二：操作风险
     risk_verdict = "HIGH_RISK" if max_miss_streak >= circuit_breaker_miss else "MODERATE_RISK"
 
+    # 把连黑放回纯随机下评估：每注独立、命中概率 0.125，追号序列中最长连黑 >= k 的精确概率。
+    # 这不改变 risk_verdict（连黑对真金白银的冲击是事实），只让读者知道它"是否出人意料"。
+    p_streak_breaker_null = longest_run_at_least_prob(
+        total_bets, 1.0 - HALF_PACK_HIT_PROB, circuit_breaker_miss
+    )
+    p_streak_observed_null = longest_run_at_least_prob(
+        total_bets, 1.0 - HALF_PACK_HIT_PROB, max_miss_streak
+    ) if max_miss_streak > 0 else 1.0
+
     if n < min_samples:
         verdict = "ACCUMULATING"
         note = (
@@ -244,6 +254,8 @@ def run_exp02_half_pack_chase(
             f"最大回撤 {max_drawdown} 元，且单期 {HALF_PACK_COST_RMB} 元为 20 元预算锁的 "
             f"{HALF_PACK_COST_RMB / 20:.1f} 倍。"
             f"统计维度：{stat_verdict}（p={p_val}，理论 ROI {HALF_PACK_THEORETICAL_ROI*100:.0f}%）。"
+            f"注意：纯随机下 {total_bets} 注内出现 ≥{circuit_breaker_miss} 连黑的概率为 "
+            f"{p_streak_breaker_null*100:.1f}%，该风险是任何追号方式的固有属性，不是策略失效的证据。"
         )
     else:
         verdict = "REJECTED_NO_EDGE"
@@ -267,6 +279,8 @@ def run_exp02_half_pack_chase(
         "two_sided_p_value": p_val,
         "test_method": "exact_binomial",
         "max_consecutive_miss": max_miss_streak,
+        "p_streak_ge_breaker_under_null": p_streak_breaker_null,
+        "p_streak_ge_observed_under_null": p_streak_observed_null,
         "circuit_breaker_threshold": circuit_breaker_miss,
         "circuit_breaker_hits": circuit_breaker_hits,
         "max_drawdown_rmb": max_drawdown,

@@ -28,6 +28,9 @@
 - **双维裁决**：
   - `stat_verdict`：命中率是否显著偏离理论 0.125（`p < 0.01` 且 ROI > 0 才算 `SIGNIFICANT_POSITIVE`；否则 `NO_SIGNIFICANT_EDGE`）。
   - `risk_verdict`：最大连黑是否 ≥ 8 期（熔断阈值）→ `HIGH_RISK` / `MODERATE_RISK`。
+    同时输出 `p_streak_ge_breaker_under_null` / `p_streak_ge_observed_under_null`：纯随机（每注独立、命中率 0.125）下，
+    同样注数内出现 ≥ 熔断阈值 / ≥ 实测连黑的精确概率（有限状态 DP）。追号 ~100 注时前者已接近 100%，
+    说明 `HIGH_RISK` 是追号方式的固有资金风险，**不是**该策略失效的统计证据；裁决逻辑本身不变。
   - 综合 `verdict`：统计显著为正**且**风险非高 → `CANDIDATE_FOR_SPLIT_CHECK`；风险为高 → `HIGH_RISK_REJECTED`；否则 `REJECTED_NO_EDGE`。
 - **⚠️ 预算提示**：该实验按 **250 元/期** 压力测试，是 20 元预算锁的 12.5 倍，**本身不属于推荐方案**，仅用于证伪"漏久必出"类追杀玩法。
 
