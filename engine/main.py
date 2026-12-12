@@ -32,6 +32,7 @@ def main() -> None:
             recent_n=args.settle_recent,
             params=params,
             fc3d_hezhi_prizes=hezhi_prizes,
+            promo_cfg=strategy_cfg.get("bonus_promo"),
         )
         print(
             f"[{lot}] 已加载 {len(draws)} 期历史开奖；"

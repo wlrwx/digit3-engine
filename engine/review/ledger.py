@@ -14,10 +14,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from engine.backtest.statistics import min_detectable_hit_rate
 from engine.integrity.lock_chain import load_snapshot, verify_snapshot_integrity
 from engine.prediction.morphology import combo_group_type
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.sources.draw_loader import DrawRecord
+from engine.strategy.prizes import effective_prize
 
 LEDGER_HEADER = [
     "issue",
@@ -36,6 +38,7 @@ LEDGER_HEADER = [
     "expected_random_net_rmb",
     "sha256_lock",
     "settled_at_utc",
+    "prize_rmb",
 ]
 
 PLAY_ORDER = ("zu6", "dantuo", "hezhi", "zhixuan", "zu3")
@@ -47,6 +50,15 @@ PLAY_META = {
     "zu3": ("组三（对子精选）", 346, 3),
     "zu6": ("组六（10选5半包复式）", 173, 6),
 }
+
+
+def _row_prize(row: dict) -> int:
+    """账本行实际使用的单注奖金；旧行没有 prize_rmb 列，视为基础奖金。"""
+    raw = str(row.get("prize_rmb", "") or "").strip()
+    if raw.isdigit():
+        return int(raw)
+    meta = PLAY_META.get(str(row.get("play_id", "")))
+    return int(meta[1]) if meta else 0
 
 
 def load_ledger(root_dir: Path, lottery: str) -> List[dict]:
@@ -108,8 +120,11 @@ def _make_row(
     source_mode: str,
     sha256_lock: str,
     now_utc: str,
+    promo_cfg: Optional[dict] = None,
 ) -> dict:
-    label, prize_rmb, mult_coverage = PLAY_META[play_id]
+    label, base_prize_rmb, mult_coverage = PLAY_META[play_id]
+    # 派奖期按该期实际奖金结算；非派奖期恒等于基础奖金
+    prize_rmb = effective_prize(play_id, base_prize_rmb, actual.is_promo, actual.issue, promo_cfg)
     numbers = list(pobj.get("numbers", []))
     tickets = int(pobj.get("tickets_count", len(numbers)))
     cost = int(pobj.get("cost_rmb", tickets * 2))
@@ -135,6 +150,7 @@ def _make_row(
         "expected_random_net_rmb": f"{exp_rand_net:.2f}",
         "sha256_lock": sha256_lock,
         "settled_at_utc": now_utc,
+        "prize_rmb": str(prize_rmb),
     }
 
 
@@ -145,8 +161,13 @@ def settle_virtual_ledger(
     recent_n: int = 30,
     params: RecommenderParams = RecommenderParams(),
     fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
+    promo_cfg: Optional[dict] = None,
 ) -> Dict[str, object]:
-    """对近期开奖执行真实模型五大玩法虚拟投注幂等结算（优先消费开奖前 SHA-256 锁盘快照）。"""
+    """对近期开奖执行真实模型五大玩法虚拟投注幂等结算（优先消费开奖前 SHA-256 锁盘快照）。
+
+    promo_cfg 为 strategy.json 的 bonus_promo：仅对 is_promo 的开奖期加奖（见 engine.strategy.prizes）。
+    已结算行的奖金口径与当前口径不一致时（如事后补标了 is_promo）会自动按新口径重结算。
+    """
     ledger_path = root_dir / "data" / lottery / "ledger.csv"
     existing_rows = load_ledger(root_dir, lottery)
 
@@ -192,14 +213,21 @@ def settle_virtual_ledger(
                 tampered_issues.append(actual.issue)
                 snapshot_tampered = True
 
+        def _prize_for(pid: str) -> int:
+            return effective_prize(pid, PLAY_META[pid][1], actual.is_promo, actual.issue, promo_cfg)
+
         if snap_plays is not None:
             for pid in PLAY_ORDER:
                 if pid not in snap_plays:
                     continue
                 key = (actual.issue, pid)
-                # 若此前仅有回放记录，发现真实开奖前锁盘则升级为真实锁盘记录；已锁盘则幂等跳过
+                # 若此前仅有回放记录，发现真实开奖前锁盘则升级为真实锁盘记录；已锁盘且奖金口径未变则幂等跳过
                 prev = row_by_key.get(key)
-                if prev is not None and prev.get("source_mode") == "locked_snapshot":
+                if (
+                    prev is not None
+                    and prev.get("source_mode") == "locked_snapshot"
+                    and _row_prize(prev) == _prize_for(pid)
+                ):
                     continue
                 row_by_key[key] = _make_row(
                     actual=actual,
@@ -208,13 +236,18 @@ def settle_virtual_ledger(
                     source_mode="locked_snapshot",
                     sha256_lock=snap_hash,
                     now_utc=now_utc,
+                    promo_cfg=promo_cfg,
                 )
                 settled_locked += 1
                 dirty = True
             continue
 
         # 2. 若无开奖前锁盘快照且尚未结算，用 draws[:idx] 严格无未来函数模型生成当期虚拟投注
-        missing_pids = [pid for pid in PLAY_ORDER if (actual.issue, pid) not in row_by_key]
+        missing_pids = [
+            pid for pid in PLAY_ORDER
+            if (actual.issue, pid) not in row_by_key
+            or _row_prize(row_by_key[(actual.issue, pid)]) != _prize_for(pid)
+        ]
         if not missing_pids:
             continue
 
@@ -237,6 +270,7 @@ def settle_virtual_ledger(
                 source_mode=replay_mode,
                 sha256_lock=replay_lock,
                 now_utc=now_utc,
+                promo_cfg=promo_cfg,
             )
             settled_replay += 1
             dirty = True
@@ -251,6 +285,34 @@ def settle_virtual_ledger(
         "tampered_skipped": tampered_skipped,
         "tampered_issues": tampered_issues,
         "total_rows": len(row_by_key),
+    }
+
+
+def _forward_block(pid: str, rows: List[dict]) -> dict:
+    """只统计开奖前锁盘（locked_snapshot）的真正前向记录，并给出该样本量的检验功效。
+
+    历史回放用的是已知历史后的参数，不是真正的样本外；前向记录才是证据，也是样本最少的部分，
+    必须单独、优先展示，并说明它能检出多大的差异。
+    """
+    fwd = [r for r in rows if r.get("source_mode") == "locked_snapshot"]
+    n = len(fwd)
+    cost = sum(int(r["cost_rmb"]) for r in fwd)
+    payout = sum(int(r["payout_rmb"]) for r in fwd)
+    hits = sum(int(r["hit"]) for r in fwd)
+    coverage = PLAY_META[pid][2]
+    probs = [int(r.get("tickets_count") or 0) * coverage / 1000.0 for r in fwd]
+    p0 = sum(probs) / n if n else 0.0
+    mde = min_detectable_hit_rate(n, p0, alpha=0.05, power=0.8) if n else None
+    return {
+        "issues_count": n,
+        "hits": hits,
+        "total_cost_rmb": cost,
+        "total_payout_rmb": payout,
+        "net_rmb": payout - cost,
+        "roi": round((payout - cost) / cost, 4) if cost > 0 else 0.0,
+        "theoretical_hit_prob": round(p0, 6),
+        "min_detectable_hit_rate": mde["min_detectable_hit_rate"] if mde else None,
+        "min_detectable_ratio": mde["min_detectable_ratio"] if mde else None,
     }
 
 
@@ -284,6 +346,8 @@ def summarize_ledger_by_play(ledger_rows: List[dict]) -> Dict[str, dict]:
             "name": label,
             "issues_count": len(rows),
             "locked_issues_count": locked_cnt,
+            "replay_issues_count": len(rows) - locked_cnt - tampered_cnt,
+            "forward": _forward_block(pid, rows),
             "tampered_issues_count": tampered_cnt,
             "hits": hits,
             "hit_rate": round(hits / len(rows), 4) if rows else 0.0,

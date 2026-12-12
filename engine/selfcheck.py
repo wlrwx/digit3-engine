@@ -17,6 +17,7 @@ from engine.integrity.lock_chain import (
 from engine.review.ledger import load_ledger
 from engine.sources.draw_loader import is_official_source, load_draws, load_lottery_configs
 from engine.strategy.budget_guard import load_strategy_config
+from engine.strategy.prizes import promo_uplift_for_draw
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -164,6 +165,23 @@ def run_selfcheck(
                 ok = False
         else:
             print(f"[OK] [{lot}] 数据新鲜度：{msg}")
+
+        # 派奖期：is_promo 的开奖期必须能查到加奖金额，否则账本与回测按基础奖金结算，会系统性低估
+        promo_draws = [r for r in draws if r.is_promo]
+        if promo_draws:
+            promo_cfg = strat.get("bonus_promo")
+            unpriced = [
+                r.issue for r in promo_draws
+                if not any(promo_uplift_for_draw(promo_cfg, r.issue, True).values())
+            ]
+            if unpriced:
+                print(
+                    f"[WARN] [{lot}] {len(unpriced)} 个派奖期（is_promo）未配置加奖金额，"
+                    f"账本与回测按基础奖金结算会低估收益: {unpriced[:5]}"
+                    "。请在 config/strategy.json 的 bonus_promo 填写 uplift_rmb 或 by_issue。"
+                )
+            else:
+                print(f"[OK] [{lot}] {len(promo_draws)} 个派奖期均已配置加奖金额。")
 
         # 随机性基线探针：Holm 校正后出现极端偏离（<0.001）时发出 WARN，排查抓取错位或脏数据
         rb = run_randomness_baseline([r.digits for r in draws])

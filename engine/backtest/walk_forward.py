@@ -18,13 +18,14 @@ from typing import Dict, List, Optional, Tuple
 from engine.backtest.statistics import (
     benjamini_hochberg,
     clopper_pearson_ci,
-    distribution_quantile,
     holm_bonferroni,
+    min_detectable_hit_rate,
     poisson_binomial_two_sided_p,
 )
 from engine.prediction.morphology import combo_group_type, combo_span, combo_sum
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.sources.draw_loader import DrawRecord
+from engine.strategy.prizes import effective_prize
 
 PLAY_ORDER = ("zhixuan", "hezhi", "dantuo", "zu3", "zu6")
 
@@ -51,11 +52,36 @@ def _check_play_hit(play_id: str, play_obj: dict, actual: DrawRecord) -> bool:
     return False
 
 
-def _band_from_distribution(pmf: List[float], prize: int, cum_cost: int) -> Tuple[float, float]:
-    """由累计命中次数分布换算累计净盈亏的 5% / 95% 分位。"""
-    lo_hits = distribution_quantile(pmf, BAND_LOW_Q)
-    hi_hits = distribution_quantile(pmf, BAND_HIGH_Q)
-    return (round(lo_hits * prize - cum_cost, 2), round(hi_hits * prize - cum_cost, 2))
+def _payout_quantile(dist: Dict[int, float], q: float) -> int:
+    acc = 0.0
+    last = 0
+    for payout in sorted(dist):
+        acc += dist[payout]
+        last = payout
+        if acc >= q:
+            return payout
+    return last
+
+
+def _band_from_payout_dist(dist: Dict[int, float], cum_cost: int) -> Tuple[float, float]:
+    """由累计奖金分布换算累计净盈亏的 5% / 95% 分位（每期奖金可以不同，如派奖期）。"""
+    return (
+        round(_payout_quantile(dist, BAND_LOW_Q) - cum_cost, 2),
+        round(_payout_quantile(dist, BAND_HIGH_Q) - cum_cost, 2),
+    )
+
+
+def _convolve_payout(dist: Dict[int, float], p: float, prize: int) -> Dict[int, float]:
+    """在累计奖金分布上再叠加一期：以概率 p 多得 prize。"""
+    p = min(max(float(p), 0.0), 1.0)
+    nxt: Dict[int, float] = {}
+    for payout in sorted(dist):
+        pk = dist[payout]
+        if pk == 0.0:
+            continue
+        nxt[payout] = nxt.get(payout, 0.0) + pk * (1.0 - p)
+        nxt[payout + prize] = nxt.get(payout + prize, 0.0) + pk * p
+    return nxt
 
 
 def _diagnose_tuning_suggestions(
@@ -187,6 +213,7 @@ def run_walk_forward_backtest(
     params: RecommenderParams = RecommenderParams(),
     fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
     max_daily_rows: int = 30,
+    promo_cfg: Optional[dict] = None,
 ) -> Dict[str, object]:
     """对最近 eval_days 期执行严格无未来函数的逐日滚动回测、精确随机区间与统计诊断。"""
     if len(draws) <= eval_days + 30:
@@ -211,6 +238,8 @@ def run_walk_forward_backtest(
             "cum_rand_exp_net": 0.0,
             # 随机区间：逐期卷积维护累计命中次数分布
             "hit_dist": [1.0],
+            "pay_dist": {0: 1.0},
+            "prob_sum": 0.0,
             "final_band": (0.0, 0.0),
         }
         for pid in PLAY_ORDER
@@ -235,7 +264,10 @@ def run_walk_forward_backtest(
             pobj = forecast["plays"][pid]
             hit = _check_play_hit(pid, pobj, actual)
             cost = int(pobj["cost_rmb"])
-            prize = int(pobj["single_hit_prize_rmb"])
+            # 派奖期按该期实际奖金结算；非派奖期恒等于基础奖金（与旧口径一致）
+            prize = effective_prize(
+                pid, int(pobj["single_hit_prize_rmb"]), actual.is_promo, actual.issue, promo_cfg
+            )
             payout = prize if hit else 0
             prob = float(pobj["theoretical_hit_prob"])
 
@@ -255,9 +287,9 @@ def run_walk_forward_backtest(
             item["cum_rand_exp_net"] += day_rand_exp
             # 用当期理论覆盖率推进随机玩家的累计命中分布（泊松二项卷积）
             item["hit_dist"] = _convolve_once(item["hit_dist"], prob)
-            item["final_band"] = _band_from_distribution(
-                item["hit_dist"], prize, item["total_cost_rmb"]
-            )
+            item["pay_dist"] = _convolve_payout(item["pay_dist"], prob, prize)
+            item["prob_sum"] += prob
+            item["final_band"] = _band_from_payout_dist(item["pay_dist"], item["total_cost_rmb"])
 
             point_cum_net[pid] = round(item["cum_net"], 2)
             point_cum_rand[pid] = round(item["cum_rand_exp_net"], 2)
@@ -343,6 +375,16 @@ def run_walk_forward_backtest(
         play_summaries[pid]["vs_random_q_bh"] = bq
         play_summaries[pid]["significant_after_correction"] = hp < CORRECTED_ALPHA
 
+    # 检验功效：该窗口能（以 80% 把握、Holm 校正后的最严阈值）检出多大的真实命中率提升
+    mde_alpha = CORRECTED_ALPHA / len(PLAY_ORDER)
+    for pid in PLAY_ORDER:
+        item = agg[pid]
+        days = item["days"]
+        mean_prob = item["prob_sum"] / days if days else 0.0
+        mde = min_detectable_hit_rate(days, mean_prob, alpha=mde_alpha, power=0.8)
+        play_summaries[pid]["min_detectable_hit_rate"] = mde["min_detectable_hit_rate"] if mde else None
+        play_summaries[pid]["min_detectable_ratio"] = mde["min_detectable_ratio"] if mde else None
+
     suggestions = _diagnose_tuning_suggestions(lottery, play_summaries, params, eval_days)
     recent_daily = list(reversed(daily_records))[:max_daily_rows]
 
@@ -358,6 +400,8 @@ def run_walk_forward_backtest(
             "family_size": len(PLAY_ORDER),
             "method": "holm_bonferroni",
             "alpha": CORRECTED_ALPHA,
+            "mde_alpha": mde_alpha,
+            "mde_power": 0.8,
         },
         "primary_play": PRIMARY_PLAY,
         "play_summaries": play_summaries,

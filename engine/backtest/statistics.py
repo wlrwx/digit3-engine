@@ -5,7 +5,7 @@
 """
 
 import math
-from typing import Dict, List, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 
 def binomial_pmf(k: int, n: int, p: float) -> float:
@@ -160,6 +160,77 @@ def longest_run_at_least_prob(n: int, p_event: float, r: int) -> float:
                 nxt[j + 1] += pj * p_event
         state = nxt
     return round(min(1.0, hit), 6)
+
+
+def _binomial_pmf_list(n: int, p: float) -> List[float]:
+    return [
+        math.exp(
+            math.lgamma(n + 1) - math.lgamma(k + 1) - math.lgamma(n - k + 1)
+            + k * math.log(p) + (n - k) * math.log(1.0 - p)
+        )
+        for k in range(n + 1)
+    ]
+
+
+def _binomial_rejection_set(n: int, p0: float, alpha: float) -> List[int]:
+    """双侧精确二项检验的拒绝域：{k : p 值 <= alpha}，p 值口径与 two_sided_binomial_p 一致。"""
+    pm = _binomial_pmf_list(n, p0)
+    order = sorted(range(n + 1), key=lambda k: pm[k])
+    rejected: List[int] = []
+    cum = 0.0
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and abs(pm[order[j + 1]] - pm[order[i]]) <= 1e-12:
+            j += 1
+        group = order[i:j + 1]
+        mass = sum(pm[k] for k in group)
+        if cum + mass > alpha:
+            break
+        cum += mass
+        rejected.extend(group)
+        i = j + 1
+    return rejected
+
+
+def min_detectable_hit_rate(
+    n: int,
+    p0: float,
+    alpha: float = 0.05,
+    power: float = 0.8,
+) -> Optional[Dict[str, float]]:
+    """检验功效：n 期、理论命中率 p0 时，双侧精确二项检验以 `power` 的把握检出所需的最小真实命中率。
+
+    返回 {"min_detectable_hit_rate", "min_detectable_ratio"}（后者为相对 p0 的倍数）；
+    样本太小以至于任何结果都无法拒绝零假设（或命中率到 99.9% 也达不到功效）时返回 None。
+    用途：回答"这个窗口到底有没有能力发现差异"，避免把"没检出"读成"已证明无效/有潜力"。
+    """
+    if n <= 0 or not (0.0 < p0 < 1.0):
+        return None
+    rejected = _binomial_rejection_set(n, p0, alpha)
+    if not rejected:
+        return None
+
+    def _power(p1: float) -> float:
+        pm = _binomial_pmf_list(n, p1)
+        return sum(pm[k] for k in rejected)
+
+    hi = 0.999
+    if _power(hi) < power:
+        return None
+    lo = p0
+    for _ in range(50):
+        mid = (lo + hi) / 2.0
+        if _power(mid) < power:
+            lo = mid
+        else:
+            hi = mid
+    # 向上取整到 4 位小数：四舍五入可能让返回值的实际功效略低于要求（如 79.96% < 80%）
+    rate = math.ceil(hi * 1e4) / 1e4
+    return {
+        "min_detectable_hit_rate": rate,
+        "min_detectable_ratio": round(rate / p0, 2),
+    }
 
 
 def distribution_quantile(pmf: Sequence[float], q: float) -> int:

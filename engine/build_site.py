@@ -128,6 +128,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             params=params,
             fc3d_hezhi_prizes=fc3d_hezhi_prizes,
             max_daily_rows=20,
+            promo_cfg=promo_cfg,
         )
 
     # 将下期五大玩法具体推荐号纳入 SHA-256 锁盘快照
