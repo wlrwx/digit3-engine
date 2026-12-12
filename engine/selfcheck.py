@@ -7,7 +7,13 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from engine.backtest.statistics import run_randomness_baseline
-from engine.integrity.lock_chain import verify_snapshot_integrity
+from engine.integrity.lock_chain import (
+    LOCK_DEADLINE_BEIJING,
+    count_legacy_snapshots,
+    lock_before_draw,
+    verify_chain,
+    verify_snapshot_integrity,
+)
 from engine.review.ledger import load_ledger
 from engine.sources.draw_loader import is_official_source, load_draws, load_lottery_configs
 from engine.strategy.budget_guard import load_strategy_config
@@ -181,12 +187,39 @@ def run_selfcheck(
 
         snap_dir = root_dir / "data" / lot / "snapshots"
         if snap_dir.exists():
+            loaded_snaps: List[dict] = []
             for p in sorted(snap_dir.glob("*.json")):
                 with p.open("r", encoding="utf-8") as f:
                     snap = json.load(f)
+                loaded_snaps.append(snap)
                 if not verify_snapshot_integrity(snap):
                     print(f"[CRITICAL] [{lot}] 锁盘快照哈希校验失败: {p.name}")
                     ok = False
+
+            # 哈希链：改写/删除中间快照、v2 之后出现 legacy 快照（降级）
+            for problem in verify_chain(loaded_snaps):
+                print(f"[CRITICAL] [{lot}] 锁盘哈希链异常：{problem}")
+                ok = False
+
+            # 锁盘必须早于开奖：只对已开奖的期号核验（哈希只保护 v2 的时间戳）
+            draw_date_by_issue = {r.issue: r.draw_date for r in draws}
+            for snap in loaded_snaps:
+                issue = str(snap.get("target_issue"))
+                draw_date = draw_date_by_issue.get(issue)
+                if draw_date is not None and not lock_before_draw(snap, draw_date):
+                    print(
+                        f"[CRITICAL] [{lot}] 期号 {issue} 的锁盘时间 {snap.get('locked_at_utc')} "
+                        f"不早于开奖日 {draw_date} {LOCK_DEADLINE_BEIJING.strftime('%H:%M')}（北京时间），"
+                        "不能作为开奖前锁盘的证据。"
+                    )
+                    ok = False
+
+            legacy_n = count_legacy_snapshots(loaded_snaps)
+            if legacy_n:
+                print(
+                    f"[WARN] [{lot}] {legacy_n} 个 v1 快照的锁盘时间未受哈希保护且不在哈希链内"
+                    "（历史遗留，新快照均为 v2）。"
+                )
 
         ledger_rows = load_ledger(root_dir, lot)
         for row in ledger_rows:
