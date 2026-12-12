@@ -17,6 +17,7 @@ from engine.prediction.morphology import (
     filter_combos,
 )
 from engine.sources.draw_loader import DrawRecord
+from engine.strategy.rtp_table import best_hezhi_sum_in_corridor
 
 
 @dataclass(frozen=True)
@@ -145,14 +146,27 @@ def generate_recommendations(
 
     fc3d_official_hezhi_ref = None
     if lottery == "fc3d" and fc3d_hezhi_prizes and str(best_sum) in fc3d_hezhi_prizes:
-        official_prize = int(fc3d_hezhi_prizes[str(best_sum)])
-        official_prob = round(sum_zhixuan_cnt / 1000.0, 4)
+        # 官方和数单注的 14 档奖金并不等回报：走廊内 12/15 返奖率最高，13/14 次之。
+        # 单注选哪一档与"预测"无关，只取返奖率最高者（并列时才看近期得分）；
+        # 主推组六精选包点（hezhi 玩法本身）仍按原逻辑围绕 best_sum，账本口径不变。
+        ref_sum = best_hezhi_sum_in_corridor(
+            fc3d_hezhi_prizes, params.sum_min, params.sum_max, tie_break_scores=sum_scores
+        )
+        if ref_sum is None:
+            ref_sum = best_sum
+        ref_cnt = sum(1 for c in ALL_COMBOS if combo_sum(c) == ref_sum)
+        official_prize = int(fc3d_hezhi_prizes[str(ref_sum)])
+        official_prob = round(ref_cnt / 1000.0, 4)
+        freq_prize = int(fc3d_hezhi_prizes[str(best_sum)])
         fc3d_official_hezhi_ref = {
-            "target_sum": best_sum,
+            "target_sum": ref_sum,
+            "selection_basis": "max_rtp_in_corridor",
             "ticket_cost_rmb": 2,
             "official_prize_rmb": official_prize,
             "theoretical_hit_prob": official_prob,
             "expected_return_rate": round((official_prob * official_prize) / 2.0, 4),
+            "frequency_pick_sum": best_sum,
+            "frequency_pick_return_rate": round((sum_zhixuan_cnt / 1000.0 * freq_prize) / 2.0, 4),
         }
 
     # 3. 胆拖（Dan-Tuo）：排列3用不定位 2胆全拖组六（8注/16元）；福彩3D同步提供定位胆拖参考

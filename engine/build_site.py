@@ -29,6 +29,7 @@ from engine.sources.draw_loader import (
 )
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
 from engine.strategy.play_templates import compute_variance_profiles, list_all_templates
+from engine.strategy.rtp_table import build_rtp_table
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -215,6 +216,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "radars": radars,
         "next_forecast": next_forecast,
         "walk_forward_windows": wf_windows,
+        "rtp_table": build_rtp_table(lottery, cfg),
         "play_templates": list_all_templates(
             promo_uplift_zhixuan=int(uplift.get("zhixuan", 0)),
             promo_uplift_zu3=int(uplift.get("zu3", 0)),
