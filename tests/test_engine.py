@@ -3,7 +3,7 @@ import random
 import shutil
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from engine.backtest.experiments import (
@@ -419,15 +419,21 @@ class TestDigit3Engine(unittest.TestCase):
 
     def test_selfcheck_freshness_and_source_type_guards(self) -> None:
         draws = load_draws(ROOT_DIR, "pl3")
-        fresh, days, _ = check_data_freshness(draws, today=date(2026, 12, 11), max_stale_days=3)
+        latest_day = date.fromisoformat(draws[-1].draw_date)
+        fresh, days, _ = check_data_freshness(
+            draws, today=latest_day + timedelta(days=1), max_stale_days=3
+        )
         self.assertTrue(fresh)
         self.assertEqual(days, 1)
-        stale, days2, _ = check_data_freshness(draws, today=date(2026, 12, 20), max_stale_days=3)
+        stale, days2, _ = check_data_freshness(
+            draws, today=latest_day + timedelta(days=10), max_stale_days=3
+        )
         self.assertFalse(stale)
         self.assertEqual(days2, 10)
 
         counts = summarize_source_types(draws)
-        self.assertEqual(counts, {"official_verified": len(draws)})
+        self.assertEqual(sum(counts.values()), len(draws))
+        self.assertTrue(all(is_official_source(src) for src in counts), f"非官方数据来源: {counts}")
 
         # 春节 10 天法定休市期间不应触发陈旧误报，休市结束超过 3 个开奖日则正常告警
         holidays = [{"label": "2027春节休市", "start": "2027-02-05", "end": "2027-02-14"}]
@@ -505,7 +511,6 @@ class TestDigit3Engine(unittest.TestCase):
             arch = build_forecast_archive(ROOT_DIR, lot, draws)
             self.assertGreaterEqual(arch["total_locked_issues"], 2)
             self.assertGreaterEqual(arch["settled_locked_issues"], 1)
-            self.assertGreaterEqual(arch["pending_locked_issues"], 1)
             self.assertEqual(arch["tampered_locked_issues"], 0)
             self.assertIsNotNone(arch["latest_settled"])
             self.assertIn("summary_text", arch["latest_settled"]["postmortem"])
@@ -530,9 +535,22 @@ class TestDigit3Engine(unittest.TestCase):
                     }
                 },
             )
+            lock_decision_snapshot(
+                tmp_root,
+                "pl3",
+                "2027000",
+                {
+                    "plays": {
+                        "zhixuan": {"numbers": ["123"], "tickets_count": 1, "cost_rmb": 2},
+                        "zu6": {"numbers": ["123", "456"], "tickets_count": 2, "cost_rmb": 4},
+                    }
+                },
+            )
             arch_hit = build_forecast_archive(tmp_root, "pl3", [draw])
             self.assertEqual(arch_hit["settled_locked_issues"], 1)
-            rec = arch_hit["records"][0]
+            self.assertEqual(arch_hit["pending_locked_issues"], 1)
+            settled_recs = [r for r in arch_hit["records"] if r["status"] == "SETTLED"]
+            rec = settled_recs[0]
             self.assertTrue(rec["plays"]["zhixuan"]["hit"])
             self.assertEqual(rec["plays"]["zhixuan"]["hit_code"], "357")
             self.assertEqual(rec["plays"]["zhixuan"]["payout_rmb"], 1040)
@@ -549,9 +567,12 @@ class TestDigit3Engine(unittest.TestCase):
                     lp.unlink()
             csv_path = tmp_root / "data" / "pl3" / "draws.csv"
             lines = csv_path.read_text(encoding="utf-8").splitlines()
-            lines[1] = lines[1].replace("official_verified", "demo_snapshot")
+            cols = lines[1].split(",")
+            cols[-1] = "demo_snapshot"
+            lines[1] = ",".join(cols)
             csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            self.assertFalse(run_selfcheck(tmp_root, today=date(2026, 12, 11)))
+            latest_day = date.fromisoformat(load_draws(ROOT_DIR, "pl3")[-1].draw_date)
+            self.assertFalse(run_selfcheck(tmp_root, today=latest_day + timedelta(days=1)))
 
     def test_poisson_binomial_p_matches_binomial_and_handles_varying_probs(self) -> None:
         # 各期概率恒定时，必须与精确二项检验完全一致

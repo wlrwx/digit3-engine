@@ -4,7 +4,7 @@ import random
 import shutil
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from engine.backtest.statistics import (
@@ -152,9 +152,12 @@ class TestPromoSettlement(unittest.TestCase):
             cols[idx] = "1"
             lines[-1] = ",".join(cols)
             csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            latest_day = max(
+                date.fromisoformat(load_draws(root, lot)[-1].draw_date) for lot in ("pl3", "fc3d")
+            )
             buf = io.StringIO()
             with contextlib.redirect_stdout(buf):
-                ok = run_selfcheck(root, today=date(2026, 12, 11))
+                ok = run_selfcheck(root, today=latest_day + timedelta(days=1))
             self.assertTrue(ok, buf.getvalue())
             self.assertIn("未配置加奖金额", buf.getvalue())
 

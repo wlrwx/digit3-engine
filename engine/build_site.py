@@ -255,7 +255,7 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.6.1",
+        "version": "0.7.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "lotteries": {

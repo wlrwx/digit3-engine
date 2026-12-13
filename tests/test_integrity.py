@@ -4,7 +4,7 @@ import json
 import shutil
 import tempfile
 import unittest
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from engine.integrity.lock_chain import (
@@ -18,6 +18,7 @@ from engine.integrity.lock_chain import (
     verify_snapshot_integrity,
 )
 from engine.selfcheck import run_selfcheck
+from engine.sources.draw_loader import load_draws
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 PLAYS = {"plays": {"zu6": {"numbers": ["123"], "tickets_count": 1, "cost_rmb": 2}}}
@@ -117,9 +118,12 @@ class TestSelfcheckLockTiming(unittest.TestCase):
         return root
 
     def _run(self, root: Path):
+        latest_day = max(
+            date.fromisoformat(load_draws(root, lot)[-1].draw_date) for lot in ("pl3", "fc3d")
+        )
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
-            ok = run_selfcheck(root, today=date(2026, 12, 11))
+            ok = run_selfcheck(root, today=latest_day + timedelta(days=1))
         return ok, buf.getvalue()
 
     def test_late_lock_is_blocked_and_timely_lock_passes(self) -> None:
