@@ -34,7 +34,7 @@ class TestRtpTable(unittest.TestCase):
         self.assertEqual(t["best_hezhi"]["sum_pair"], [12, 15])
         self.assertAlmostEqual(t["max_rtp"], 0.5475, places=4)
         # 和数 s 与 27-s 对称
-        for (lo, hi), r in rows.items():
+        for lo, hi in rows:
             self.assertEqual(sum(1 for d in ALL_DRAWS if sum(d) == lo), sum(1 for d in ALL_DRAWS if sum(d) == hi))
 
     def test_every_rtp_is_negative_expectation(self) -> None:

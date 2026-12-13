@@ -213,8 +213,8 @@ def settle_virtual_ledger(
                 tampered_issues.append(actual.issue)
                 snapshot_tampered = True
 
-        def _prize_for(pid: str) -> int:
-            return effective_prize(pid, PLAY_META[pid][1], actual.is_promo, actual.issue, promo_cfg)
+        def _prize_for(pid: str, draw: DrawRecord = actual) -> int:
+            return effective_prize(pid, PLAY_META[pid][1], draw.is_promo, draw.issue, promo_cfg)
 
         if snap_plays is not None:
             for pid in PLAY_ORDER:
