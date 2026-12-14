@@ -36,6 +36,7 @@ concurrency:
 jobs:
   run-digit3-engine:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       data_changed: ${{ steps.commit_push.outputs.changed }}
     steps:
@@ -104,6 +105,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Deploy to GitHub Pages
         id: deployment

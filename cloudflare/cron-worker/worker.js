@@ -53,6 +53,7 @@ export default {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ ref: "main" }),
+      signal: AbortSignal.timeout(10_000),
     });
 
     if (!resp.ok) {
