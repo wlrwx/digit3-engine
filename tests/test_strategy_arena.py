@@ -3,8 +3,15 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
+from engine.backtest.arena import run_strategy_arena
 from engine.integrity.lock_chain import lock_decision_snapshot
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
+from engine.prediction.strategies import (
+    ALL_STRATEGY_IDS,
+    StrategyRiskState,
+    decide_strategy,
+    settle_decision,
+)
 from engine.review.archive import build_forecast_archive
 from engine.sources.draw_loader import DrawRecord, load_draws, load_lottery_configs
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
@@ -124,6 +131,81 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
             self.assertEqual(rec330["structural_plays"]["fc3d_hezhi_opt"]["payout_rmb"], 18)
             self.assertTrue(rec330["structural_plays"]["fc3d_hezhi_opt"]["hit"])
             self.assertEqual(rec330["structural_plays"]["fc3d_guess1d_3"]["payout_rmb"], 2)
+
+
+class TestTask4StrategyArena(unittest.TestCase):
+    def test_arena_zero_look_ahead_invariance(self) -> None:
+        draws = load_draws(ROOT_DIR, "fc3d")[-60:]
+        mutated = draws[:-10] + [
+            DrawRecord(
+                lottery="fc3d", issue=d.issue, draw_date=d.draw_date,
+                d1=(d.d1 + 1) % 10, d2=(d.d2 + 2) % 10, d3=(d.d3 + 3) % 10,
+                trial_d1=None, trial_d2=None, trial_d3=None,
+                sales_rmb=d.sales_rmb, is_promo=d.is_promo, limit_note="", source_type="official_verified",
+            )
+            for d in draws[-10:]
+        ]
+        for sid in ALL_STRATEGY_IDS:
+            d1 = decide_strategy(sid, "fc3d", CFG["fc3d"], draws[-10].issue, draws[:-10], StrategyRiskState(), STRAT)
+            d2 = decide_strategy(sid, "fc3d", CFG["fc3d"], draws[-10].issue, mutated[:-10], StrategyRiskState(), STRAT)
+            self.assertEqual(d1, d2)
+
+    def test_arena_active_risk_state_machine_pause_cooldown_and_month_rollover(self) -> None:
+        # 构造连续开 000 的序列：和数 12-15 与 猜1D(不含0) 均未中
+        # 使得 active_risk_paced 在第4期净亏切 DOWNSHIFT，第8期净亏切 PAUSE 停3期，冷却后先回 DOWNSHIFT
+        hist = [_draw(f"202600{i}", "2026-11-01", digits=(1, 2, 3)) for i in range(1, 10)]
+        # 加入历史保证 0 不在前几位 (让猜1D 3码不含0，仅用于下方局部测试)
+        all_miss = [_draw(f"20261{i:02d}", f"2026-12-{i+1:02d}", digits=(0, 0, 0)) for i in range(15)]
+        # 追加跨月期号 2027-01-01
+        all_miss.append(_draw("2027001", "2027-01-01", digits=(0, 0, 0)))
+
+        arena = run_strategy_arena("fc3d", hist + all_miss, CFG["fc3d"], STRAT, windows=(16,), min_warmup=len(hist))
+        win = arena["windows"]["16"]
+        st = win["strategy_summaries"]["active_risk_paced"]
+        self.assertGreaterEqual(st["paused_days"], 3)
+        self.assertGreaterEqual(st["downshift_days"], 4)
+        self.assertLess(st["total_cost_rmb"], 16 * 8)
+
+        # 验证 guess_1d 部分返还（花6返2净亏4）计入连亏
+        dec_g1d = decide_strategy(
+            "structural_high_hit", "fc3d", CFG["fc3d"], "2026300", hist, StrategyRiskState(), STRAT
+        )
+        # 挑一个只中 1 码的开奖号（花6返2净亏4）
+        chosen_set = set(dec_g1d.selection["digits"])
+        hit_digit = dec_g1d.selection["digits"][0]
+        other = next(d for d in range(10) if d not in chosen_set)
+        partial_draw = _draw("2026300", "2026-12-01", digits=(hit_digit, other, other))
+        hit, payout, net = settle_decision(dec_g1d, partial_draw, CFG["fc3d"])
+        self.assertTrue(hit)
+        self.assertEqual(payout, 2)
+        self.assertLess(net, 0)
+
+    def test_arena_edge_cases_short_history_and_all_paused(self) -> None:
+        short = load_draws(ROOT_DIR, "pl3")[-40:]
+        res = run_strategy_arena("pl3", short, CFG["pl3"], STRAT, windows=(30, 100, 300))
+        self.assertIn("30", res["windows"])
+        self.assertEqual(res["windows"]["300"]["eval_days"], 10)  # 40 - 30 = 10
+
+        # 全期因月度止损停手 (monthly_stop_loss_rmb = 0)
+        zero_stop = {**STRAT, "monthly_stop_loss_rmb": 0}
+        paused_res = run_strategy_arena("pl3", short, CFG["pl3"], zero_stop, windows=(10,))
+        st = paused_res["windows"]["10"]["strategy_summaries"]["active_risk_paced"]
+        self.assertEqual(st["active_days"], 0)
+        self.assertEqual(st["paused_days"], 10)
+        self.assertEqual(st["hit_rate"], 0.0)
+        self.assertEqual(st["loss_rate"], 0.0)
+        self.assertEqual(st["vs_random_p_value"], 1.0)
+
+    def test_arena_fc3d_structural_strategies_reduce_theoretical_loss_and_boost_hit(self) -> None:
+        draws = load_draws(ROOT_DIR, "fc3d")
+        res = run_strategy_arena("fc3d", draws, CFG["fc3d"], STRAT, windows=(30, 100, 300))
+        w100 = res["windows"]["100"]["strategy_summaries"]
+        self.assertLessEqual(w100["structural_min_loss"]["theoretical_loss_rate"], 0.453)
+        self.assertGreater(w100["model_zu6_s75"]["theoretical_loss_rate"], 0.48)
+        self.assertGreaterEqual(w100["structural_high_hit"]["theoretical_hit_prob"], 0.27)
+        self.assertLess(w100["active_risk_paced"]["total_cost_rmb"], w100["model_zu6_s75"]["total_cost_rmb"])
+        self.assertIn("equity_curve", res["windows"]["100"])
+        self.assertEqual(len(res["windows"]["100"]["equity_curve"]), 100)
 
 
 if __name__ == "__main__":
