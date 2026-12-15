@@ -1,9 +1,12 @@
+import json
+import shutil
 import tempfile
 import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
 from engine.backtest.arena import run_strategy_arena
+from engine.build_site import build_site
 from engine.integrity.lock_chain import lock_decision_snapshot
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.prediction.strategies import (
@@ -206,6 +209,37 @@ class TestTask4StrategyArena(unittest.TestCase):
         self.assertLess(w100["active_risk_paced"]["total_cost_rmb"], w100["model_zu6_s75"]["total_cost_rmb"])
         self.assertIn("equity_curve", res["windows"]["100"])
         self.assertEqual(len(res["windows"]["100"]["equity_curve"]), 100)
+
+
+class TestTask5SiteBundleWiring(unittest.TestCase):
+    def test_build_site_outputs_v08_fields_and_keeps_snapshot_chain_intact(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
+            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            # 追加一期 2026335 开奖，触发生成全新的 2026336 锁盘快照
+            for lot in ("pl3", "fc3d"):
+                csv_path = tmp_root / "data" / lot / "draws.csv"
+                with csv_path.open("a", encoding="utf-8") as f:
+                    f.write("2026335,2026-12-15,2,5,8,,,,45000000,0,,official_verified\n")
+            out_path = build_site(tmp_root)
+            payload = json.loads(out_path.read_text(encoding="utf-8"))
+            self.assertEqual(payload["version"], "0.8.0")
+            self.assertIn("strategy_config", payload)
+            sc = payload["strategy_config"]
+            self.assertEqual(sc["single_issue_budget_cap_rmb"], 20)
+            self.assertIn("active_risk", sc)
+            self.assertIn("demo_promo_uplift", sc)
+
+            for lot in ("pl3", "fc3d"):
+                b = payload["lotteries"][lot]
+                self.assertIn("portfolio_optimizer", b)
+                self.assertIn("promo_thresholds", b)
+                self.assertIn("strategy_arena", b)
+                self.assertIn("action_plan", b["budget_guard"])
+                self.assertIn("structural_plays", b["next_forecast"])
+                self.assertIn("structural_plays", b["locked_snapshot"]["strategies"])
+                self.assertIn("action_plan", b["locked_snapshot"]["strategies"])
 
 
 if __name__ == "__main__":
