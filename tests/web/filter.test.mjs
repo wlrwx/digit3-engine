@@ -46,3 +46,20 @@ test('定位拖拉机 123/321 可被排除', () => {
 test('parseDigitList 支持中英文逗号与空格', () => {
   assert.deepEqual(parseDigitList('3, 6，9 x'), [3, 6, 9]);
 });
+
+test('支持传入自定义 budgetCapRmb（如 6 元截断为 3 注）', () => {
+  const r = computeFilter({ ...DEFAULT_FILTER, ...open, budgetTrim: true }, undefined, 6);
+  assert.equal(r.count, 3);
+  assert.equal(r.cost, 6);
+  assert.equal(r.overBudget, false);
+});
+
+test('组选模式下开启定位拖拉机排除不会误扣 123 组选分值', () => {
+  const rOn = computeFilter({ ...DEFAULT_FILTER, ...open, betMode: 'group', exTractor: true });
+  const rOff = computeFilter({ ...DEFAULT_FILTER, ...open, betMode: 'group', exTractor: false });
+  assert.equal(rOn.tractorIgnoredInGroup, true);
+  assert.equal(rOn.count, rOff.count);
+  const itemOn = rOn.items.find((x) => x.code === '123');
+  const itemOff = rOff.items.find((x) => x.code === '123');
+  assert.equal(itemOn.score, itemOff.score);
+});

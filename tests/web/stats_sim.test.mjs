@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { binomTwoSidedP, mulberry32 } from '../../web/js/stats.js';
-import { simulateBankroll } from '../../web/js/sim.js';
-import { evaluate, rankCandidates } from '../../web/js/candidates.js';
+import { compareActiveRisk, simulateBankroll } from '../../web/js/sim.js';
+import { evaluate, markPareto, rankCandidates } from '../../web/js/candidates.js';
 
 test('二项检验：期望命中数附近 p≈1，极端值 p 很小', () => {
   assert.ok(binomTwoSidedP(10, 100, 0.1) > 0.9);
@@ -26,20 +26,98 @@ test('模拟：同种子结果一致；破产概率随期数单调不降；终�
   assert.ok(r1.meanFinal < o.bankroll);
 });
 
-test('候选评估：预算不足返回 null；单注类按 n 注计算期望亏损', () => {
-  const c = { id: 'x', name: 'x', cost: 2, p: 0.1, prize: 10, rtp: 0.5, verified: true, repeatable: true, playType: null, source: '', note: '' };
-  assert.equal(evaluate(c, 1, false), null);
-  const e = evaluate(c, 20, false);
+test('候选评估：预算不足返回 null；奇数预算取整；互斥覆盖不超出 maxDistinctBets', () => {
+  const c = {
+    id: 'x', name: 'x', cost: 2, p: 0.1, prize: 10, rtp: 0.5, verified: true,
+    repeatable: true, maxDistinctBets: 10, overlapMode: 'disjoint', playType: null, source: '', note: '',
+    payoutPmf: [{ payout: 0, prob: 0.9, tier: null }, { payout: 10, prob: 0.1, tier: null }],
+  };
+  assert.equal(evaluate(c, 1, false, 'coverage'), null);
+  const odd = evaluate(c, 5, false, 'coverage');
+  assert.equal(odd.n, 2);
+  assert.equal(odd.spend, 4);
+
+  const e = evaluate(c, 20, false, 'coverage');
   assert.equal(e.n, 10);
   assert.equal(e.spend, 20);
   assert.ok(Math.abs(e.expectedLoss - 10) < 1e-9);
-  const ranked = rankCandidates([c, { ...c, id: 'y', rtp: 0.6 }], { budget: 20, promo: false, sortKey: 'rtp' });
+
+  // 猜大小 maxDistinctBets=2，20元覆盖上限只能花 4 元，命中率 0.33（非 0.835）
+  const guessSize = {
+    id: 'guess_size', name: '猜大小', cost: 2, p: 0.165, prize: 6, rtp: 0.495, verified: false,
+    repeatable: true, maxDistinctBets: 2, overlapMode: 'disjoint', playType: 'guess_size', source: '', note: '',
+    payoutPmf: [{ payout: 0, prob: 0.835, tier: null }, { payout: 6, prob: 0.165, tier: null }],
+  };
+  const gs = evaluate(guessSize, 20, false, 'coverage');
+  assert.equal(gs.spend, 4);
+  assert.ok(Math.abs(gs.hitProb - 0.33) < 1e-9);
+  assert.equal(gs.cappedByCoverage, true);
+
+  // 猜三同 single_event：命中率恒为 0.01，10倍投标准差放大 10 倍
+  const triple = {
+    id: 'guess_triple', name: '猜三同', cost: 2, p: 0.01, prize: 104, rtp: 0.52, verified: false,
+    repeatable: true, maxDistinctBets: 1, overlapMode: 'single_event', playType: 'guess_triple', source: '', note: '',
+    payoutPmf: [{ payout: 0, prob: 0.99, tier: null }, { payout: 104, prob: 0.01, tier: null }],
+  };
+  const tr1 = evaluate(triple, 2, false, 'multiplier');
+  const tr10 = evaluate(triple, 20, false, 'coverage');
+  assert.ok(Math.abs(tr10.hitProb - 0.01) < 1e-9);
+  assert.ok(Math.abs(tr10.sigma - 10 * tr1.sigma) < 1e-9);
+
+  const y = {
+    ...c, id: 'y', rtp: 0.6,
+    payoutPmf: [{ payout: 0, prob: 0.88, tier: null }, { payout: 10, prob: 0.12, tier: null }],
+  };
+  const ranked = rankCandidates([c, y], { budget: 20, promo: false, sortKey: 'rtp', allocMode: 'coverage' });
   assert.equal(ranked[0].id, 'y');
 });
 
-test('加奖试算：混合奖金玩法返奖率只会上升，不会因公式口径下降', () => {
-  const mix = { id: 'm', name: '一胆全拖', cost: 110, p: 0.271, prize: 173, rtp: 0.528, verified: true, repeatable: false, playType: 'mix', source: '', note: '' };
-  const e = evaluate(mix, 200, true);
-  assert.ok(e.rtp > mix.rtp);
-  assert.ok(Math.abs(e.rtp - (0.528 + (0.271 * 20) / 110)) < 1e-12);
+test('多档 PMF 标准差与分档派奖：猜1D σ≈7.53，一胆全拖精确 51.9% 并按档加奖', () => {
+  const g1d = {
+    id: 'guess_1d', name: '猜1D', cost: 2, p: 0.271, prize: 2, rtp: 0.52, verified: false,
+    repeatable: true, maxDistinctBets: 10, overlapMode: 'overlapping', playType: 'guess_1d', source: '', note: '',
+    payoutPmf: [
+      { payout: 0, prob: 0.729, tier: null },
+      { payout: 2, prob: 0.243, tier: 'guess_1d_1' },
+      { payout: 12, prob: 0.027, tier: 'guess_1d_2' },
+      { payout: 230, prob: 0.001, tier: 'guess_1d_3' },
+    ],
+  };
+  const e1 = evaluate(g1d, 2, false, 'multiplier');
+  assert.ok(Math.abs(e1.sigma - 7.5285) < 0.02);
+
+  const mix = {
+    id: 'one_dan_all_tuo_mix', name: '一胆全拖', cost: 110, p: 0.271, prize: 173, rtp: 0.519, verified: true,
+    repeatable: false, maxDistinctBets: 1, overlapMode: 'disjoint', playType: 'mix', source: '', note: '',
+    payoutPmf: [
+      { payout: 0, prob: 0.729, tier: null },
+      { payout: 173, prob: 0.216, tier: 'zu6' },
+      { payout: 346, prob: 0.054, tier: 'zu3' },
+      { payout: 1040, prob: 0.001, tier: 'zhixuan' },
+    ],
+  };
+  const baseMix = evaluate(mix, 200, false, 'coverage');
+  assert.ok(Math.abs(baseMix.rtp - 0.519) < 1e-4);
+  const promoMix = evaluate(mix, 200, true, 'coverage', { promoUplift: { zhixuan: 100, zu3: 40, zu6: 20 } });
+  const expectedPromoRtp = (216 * 193 + 54 * 386 + 1140) / 110000;
+  assert.ok(Math.abs(promoMix.rtp - expectedPromoRtp) < 1e-6);
+});
+
+test('帕累托标记与离散 PMF 主动风控模拟对照', () => {
+  const a = { id: 'a', lossRate: 0.45, hitProb: 0.15, sigma: 5 };
+  const b = { id: 'b', lossRate: 0.48, hitProb: 0.10, sigma: 8 }; // 被 a 严格支配
+  const c = { id: 'c', lossRate: 0.48, hitProb: 0.65, sigma: 12 }; // 命中高，非支配
+  const res = markPareto([a, b, c]);
+  assert.equal(res[0].isPareto, true);
+  assert.equal(res[1].isPareto, false);
+  assert.equal(res[2].isPareto, true);
+
+  const basePmf = [{ payout: 0, prob: 0.94 }, { payout: 173, prob: 0.06 }];
+  const downPmf = [{ payout: 0, prob: 0.854 }, { payout: 15, prob: 0.146 }];
+  const cmp = compareActiveRisk(
+    { bankroll: 200, cost: 20, payoutPmf: basePmf, periods: 120, paths: 1000, seed: 11 },
+    { enabled: true, downshiftMiss: 4, downshiftCost: 4, downshiftPmf: downPmf, pauseMiss: 8, cooldownPeriods: 3 }
+  );
+  assert.ok(cmp.guarded.ruinProb <= cmp.unguarded.ruinProb);
+  assert.ok(cmp.guarded.meanFinal >= cmp.unguarded.meanFinal);
 });

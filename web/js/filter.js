@@ -1,6 +1,6 @@
 // 缩水筛选：纯函数，不依赖 DOM，便于单测
 
-import { PRIME_SET, EDGE_SET, BUDGET_TRIM_MAX_TICKETS, TICKET_PRICE_RMB, BUDGET_CAP_RMB } from './constants.js';
+import { PRIME_SET, EDGE_SET, TICKET_PRICE_RMB, BUDGET_CAP_RMB } from './constants.js';
 
 export const DEFAULT_FILTER = Object.freeze({
   betMode: 'direct',          // direct | group
@@ -35,12 +35,15 @@ function groupType(a, b, c) {
 /**
  * @param {typeof DEFAULT_FILTER} f 筛选条件
  * @param {number[][]} weights  [百位, 十位, 个位] 各 10 个权重
+ * @param {number} budgetCapRmb 预算上限（元），默认 20
  */
-export function computeFilter(f, weights = [UNIFORM, UNIFORM, UNIFORM]) {
+export function computeFilter(f, weights = [UNIFORM, UNIFORM, UNIFORM], budgetCapRmb = BUDGET_CAP_RMB) {
   const [w0, w1, w2] = weights;
   const kills = new Set(f.kill);
   const dans = new Set(f.dan);
   const direct = [];
+  const isGroup = f.betMode === 'group';
+  const tractorIgnoredInGroup = isGroup && Boolean(f.exTractor);
 
   for (let a = 0; a < 10; a++) {
     for (let b = 0; b < 10; b++) {
@@ -67,7 +70,8 @@ export function computeFilter(f, weights = [UNIFORM, UNIFORM, UNIFORM]) {
         const roadUnique = new Set(digits.map((d) => d % 3)).size;
         if (f.road !== 'ALL' && roadUnique !== parseInt(f.road, 10)) continue;
 
-        if (f.exTractor && ((b - a === 1 && c - b === 1) || (a - b === 1 && b - c === 1))) continue;
+        // 定位拖拉机（如 123/321）仅在直选定位口径下生效；组选去重下不误扣组选分值
+        if (!isGroup && f.exTractor && ((b - a === 1 && c - b === 1) || (a - b === 1 && b - c === 1))) continue;
         const sorted = [...digits].sort((x, y) => x - y);
         if (f.exGStraight && sorted[1] - sorted[0] === 1 && sorted[2] - sorted[1] === 1) continue;
         if (f.exRoad && roadUnique === 1) continue;
@@ -79,7 +83,7 @@ export function computeFilter(f, weights = [UNIFORM, UNIFORM, UNIFORM]) {
 
   const byScore = (x, y) => y.score - x.score || x.code.localeCompare(y.code);
   let items;
-  if (f.betMode === 'group') {
+  if (isGroup) {
     const groups = new Map();
     for (const it of direct) {
       if (it.gt === '豹子') continue;
@@ -93,10 +97,19 @@ export function computeFilter(f, weights = [UNIFORM, UNIFORM, UNIFORM]) {
   }
 
   const rawCount = items.length;
-  if (f.budgetTrim && items.length > BUDGET_TRIM_MAX_TICKETS) items = items.slice(0, BUDGET_TRIM_MAX_TICKETS);
+  const maxTickets = Math.max(0, Math.floor(budgetCapRmb / TICKET_PRICE_RMB));
+  if (f.budgetTrim && items.length > maxTickets) items = items.slice(0, maxTickets);
 
   const count = items.length;
   const cost = count * TICKET_PRICE_RMB;
   const coverage = items.reduce((acc, x) => acc + x.mult, 0) / 1000;
-  return { items, count, rawCount, cost, coverage, overBudget: cost > BUDGET_CAP_RMB };
+  return {
+    items,
+    count,
+    rawCount,
+    cost,
+    coverage,
+    overBudget: cost > budgetCapRmb,
+    tractorIgnoredInGroup,
+  };
 }
