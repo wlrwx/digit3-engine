@@ -2,7 +2,6 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
-
 DEFAULT_ACTIVE_RISK = {
     "downshift_miss_threshold": 4,
     "downshift_budget_rmb": 6,
