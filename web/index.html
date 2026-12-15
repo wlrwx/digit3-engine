@@ -379,7 +379,7 @@
         </h2>
         <p class="muted mb-8">说明：开奖前已锁定的快照标注为 <code>真实锁盘</code>，这是唯一真正的前向（样本外）记录；尚未锁盘的历史期用 draws[:t] 模型回放并标注为 <code>历史回放</code>——回放使用的是已见过历史之后确定的参数，<strong>不能当作样本外证据</strong>。随机对照采用精确数学理论期望，避免单次抽签噪声。</p>
         <div id="forward-box"></div>
-        <div class="muted mt-6">全部记录合计（含历史回放，非前向）：</div>
+        <div class="muted mt-6" id="ledger-kpi-scope">项目上线以来真实锁盘累计：</div>
         <div class="kpi-row" id="shadow-kpis"></div>
         <div class="table-wrap">
           <table>

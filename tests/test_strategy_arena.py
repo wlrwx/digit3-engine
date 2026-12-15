@@ -16,6 +16,12 @@ from engine.prediction.strategies import (
     settle_decision,
 )
 from engine.review.archive import build_forecast_archive
+from engine.review.ledger import (
+    compute_monthly_budget_metrics,
+    load_ledger,
+    settle_virtual_ledger,
+    summarize_ledger_by_play,
+)
 from engine.sources.draw_loader import DrawRecord, load_draws, load_lottery_configs
 from engine.sources.fetcher import RawDrawCandidate, append_verified_draws
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
@@ -267,6 +273,113 @@ class TestTask5SiteBundleWiring(unittest.TestCase):
                 self.assertIn("structural_plays", b["next_forecast"])
                 self.assertIn("structural_plays", b["locked_snapshot"]["strategies"])
                 self.assertIn("action_plan", b["locked_snapshot"]["strategies"])
+
+
+class TestLaunchDateLedgerAccounting(unittest.TestCase):
+    @staticmethod
+    def _ledger_row(issue: str, draw_date: str, mode: str, hit: bool, cost: int = 20, payout: int = 0) -> dict:
+        return {
+            "issue": issue,
+            "draw_date": draw_date,
+            "draw_code": "123",
+            "play_id": "zu6",
+            "strategy_id": "model_zu6",
+            "strategy_name": "组六（10选5半包复式）",
+            "source_mode": mode,
+            "picked_numbers": "5码[12345]→10注",
+            "tickets_count": "10",
+            "cost_rmb": str(cost),
+            "hit": "1" if hit else "0",
+            "payout_rmb": str(payout),
+            "net_rmb": str(payout - cost),
+            "expected_random_net_rmb": "-9.62",
+            "sha256_lock": "abc123" if mode == "locked_snapshot" else "replay_no_prelock",
+            "settled_at_utc": "2026-12-15T00:00:00Z",
+            "prize_rmb": "173",
+        }
+
+    def test_budget_metrics_ignore_prelaunch_replay_rows_and_only_count_locked(self) -> None:
+        # 复现上线前大量回放连黑（280元亏损 / 15连黑）不应污染真实风控状态机
+        rows = [
+            self._ledger_row(f"20263{i:02d}", f"2026-12-{i - 19:02d}", "walk_forward_replay", False)
+            for i in range(20, 30)  # 10期上线前 2026-12 回放全黑 = 200元亏损
+        ]
+        # 上线后（2026-12-10 起）仅 4 期真实锁盘
+        pl3_rows = rows + [
+            self._ledger_row("2026330", "2026-12-10", "locked_snapshot", False),
+            self._ledger_row("2026331", "2026-12-11", "locked_snapshot", False),
+            self._ledger_row("2026332", "2026-12-12", "walk_forward_replay", False),
+            self._ledger_row("2026333", "2026-12-13", "locked_snapshot", False),
+            self._ledger_row("2026334", "2026-12-14", "locked_snapshot", False),
+        ]
+        m = compute_monthly_budget_metrics(pl3_rows, reference_date_str="2026-12-14", primary_play_id="zu6")
+        self.assertEqual(m["month_cost_rmb"], 80)
+        self.assertEqual(m["month_payout_rmb"], 0)
+        self.assertEqual(m["month_loss_rmb"], 80)
+        self.assertEqual(m["consecutive_misses"], 4)
+        self.assertEqual(m["launch_issue"], "2026330")
+        self.assertEqual(m["launch_date"], "2026-12-10")
+
+        guard = check_budget_guard(
+            "pl3", cost_rmb=20, multiplier=1,
+            consecutive_misses=int(m["consecutive_misses"]),
+            month_loss_rmb=int(m["month_loss_rmb"]),
+            lottery_cfg=CFG["pl3"], strategy_cfg=STRAT, target_month=str(m["target_month"]),
+            active_risk_cfg=STRAT["active_risk"],
+        )
+        self.assertEqual(guard["action_plan"]["mode"], "DOWNSHIFT")  # 绝不是 PAUSE
+
+        # 尚无任何真实锁盘时，回放亏损不触发风控亏损与连黑
+        no_locked = compute_monthly_budget_metrics(rows, reference_date_str="2026-12-09")
+        self.assertEqual(no_locked["month_loss_rmb"], 0)
+        self.assertEqual(no_locked["consecutive_misses"], 0)
+        self.assertIsNone(no_locked["launch_issue"])
+
+        # 验证 forward 区块补全随机理论期望与上线起算点
+        fwd = summarize_ledger_by_play(pl3_rows)["zu6"]["forward"]
+        self.assertAlmostEqual(fwd["expected_random_net_rmb"], -38.48, places=2)
+        self.assertAlmostEqual(fwd["expected_random_roi"], -0.481, places=3)
+        self.assertEqual(fwd["launch_issue"], "2026330")
+        self.assertEqual(fwd["launch_date"], "2026-12-10")
+
+    def test_settle_virtual_ledger_anchors_to_first_snapshot_and_keeps_draws(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
+            draws = load_draws(ROOT_DIR, "pl3")[-40:]  # 含上线前与上线后共40期历史开奖
+            launch_draw = draws[-3]  # 倒数第3期作为网站上线日第一期快照
+            lock_decision_snapshot(
+                tmp_root,
+                "pl3",
+                launch_draw.issue,
+                {
+                    "plays": {
+                        "zhixuan": {"numbers": ["000"], "tickets_count": 1, "cost_rmb": 2},
+                        "zu6": {"numbers": ["123"], "tickets_count": 1, "cost_rmb": 2},
+                    }
+                },
+                locked_at=datetime(2026, 1, 1, 2, tzinfo=timezone.utc),
+            )
+            # 先写入一条上线前的陈旧回放脏行，确认结算会自动清掉
+            pre_draw = draws[5]
+            ledger_path = tmp_root / "data" / "pl3" / "ledger.csv"
+            ledger_path.parent.mkdir(parents=True, exist_ok=True)
+            with ledger_path.open("w", encoding="utf-8") as f:
+                f.write(
+                    "issue,draw_date,draw_code,play_id,strategy_id,strategy_name,source_mode,"
+                    "picked_numbers,tickets_count,cost_rmb,hit,payout_rmb,net_rmb,"
+                    "expected_random_net_rmb,sha256_lock,settled_at_utc,prize_rmb\n"
+                    f"{pre_draw.issue},{pre_draw.draw_date},{pre_draw.code_str},zu6,model_zu6,"
+                    "组六（10选5半包复式）,walk_forward_replay,123,1,2,0,0,-2,-0.96,"
+                    "replay_no_prelock,2026-12-01T00:00:00Z,173\n"
+                )
+
+            settle_virtual_ledger(tmp_root, "pl3", draws, recent_n=30)
+            settled_rows = load_ledger(tmp_root, "pl3")
+            issues = {r["issue"] for r in settled_rows}
+            self.assertNotIn(pre_draw.issue, issues)
+            self.assertTrue(all(iss >= launch_draw.issue for iss in issues))
+            self.assertIn(launch_draw.issue, issues)
 
 
 if __name__ == "__main__":

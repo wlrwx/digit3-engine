@@ -283,6 +283,9 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "default_play": "zu6",
             "total_rows": len(ledger_rows),
             "locked_rows_count": int(budget_metrics["locked_rows_count"]),
+            "launch_issue": budget_metrics.get("launch_issue"),
+            "launch_date": budget_metrics.get("launch_date"),
+            "accounting_scope": budget_metrics.get("accounting_scope"),
             "by_play": ledger_by_play,
         },
         "shadow_summary": {
