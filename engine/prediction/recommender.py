@@ -309,13 +309,21 @@ def generate_recommendations(
             key = "".join(str(x) for x in sorted(c))
             sc = pos_weights[0][c[0]] * pos_weights[1][c[1]] * pos_weights[2][c[2]]
             seen_light[key] = seen_light.get(key, 0.0) + sc
-        light_picks = [k for k, _ in sorted(seen_light.items(), key=lambda kv: (-kv[1], kv[0]))[:3]]
+        sorted_light = [k for k, _ in sorted(seen_light.items(), key=lambda kv: (-kv[1], kv[0]))]
+        light_picks = sorted_light[:3]
+        quad_picks = sorted_light[:4]
         light_prob = len(light_picks) * 6 / 1000.0
         light_pmf = [
             {"payout": 0, "prob": round(1.0 - light_prob, 9), "tier": None},
             {"payout": 173, "prob": round(light_prob, 9), "tier": "zu6"},
         ]
         light_metrics = evaluate_pmf(light_pmf, len(light_picks) * 2)
+        quad_prob = len(quad_picks) * 6 / 1000.0
+        quad_pmf = [
+            {"payout": 0, "prob": round(1.0 - quad_prob, 9), "tier": None},
+            {"payout": 173, "prob": round(quad_prob, 9), "tier": "zu6"},
+        ]
+        quad_metrics = evaluate_pmf(quad_pmf, len(quad_picks) * 2)
         structural_plays = {
             "pl3_zu6_light": {
                 "play_id": "pl3_zu6_light",
@@ -331,7 +339,22 @@ def generate_recommendations(
                 "payout_pmf": light_pmf,
                 "within_budget": len(light_picks) * 2 <= params.budget_cap_rmb,
                 "rationale": "将单期绝对期望亏损从 9.62 元压低至 2.89 元，用于连亏降档与防守。",
-            }
+            },
+            "pl3_zu6_quad": {
+                "play_id": "pl3_zu6_quad",
+                "name": "排列3 轻仓组六精选（4注）",
+                "mode": "组六4注均衡轻仓",
+                "numbers": quad_picks,
+                "tickets_count": len(quad_picks),
+                "cost_rmb": len(quad_picks) * 2,
+                "theoretical_hit_prob": quad_metrics["hit_prob"],
+                "theoretical_profit_prob": quad_metrics["profit_prob"],
+                "expected_return_rate": quad_metrics["rtp"],
+                "exact_sigma_rmb": quad_metrics["exact_sigma_rmb"],
+                "payout_pmf": quad_pmf,
+                "within_budget": len(quad_picks) * 2 <= params.budget_cap_rmb,
+                "rationale": "4注（8元）轻仓覆盖主走廊组六，期望亏损 3.85 元，显著低于满仓 20 元。",
+            },
         }
 
     plays = {

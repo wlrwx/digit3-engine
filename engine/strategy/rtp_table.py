@@ -117,16 +117,19 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
     plays: List[dict] = [
         _entry(
             "zhixuan", "直选", lambda d: zx if d == ticket_zx else 0, "config",
+            note=f"三位数字及位置全对中 {zx} 元（每注 2 元）",
             play_type="zhixuan", max_distinct_bets=1000, overlap_mode="disjoint",
             tier_fn=lambda d: "zhixuan",
         ),
         _entry(
             "zu3", "组选三", lambda d: z3 if s(d) == s(ticket_z3) else 0, "config",
+            note=f"含一对重复数字且顺序不限中 {z3} 元",
             play_type="zu3", max_distinct_bets=90, overlap_mode="disjoint",
             tier_fn=lambda d: "zu3",
         ),
         _entry(
             "zu6", "组选六", lambda d: z6 if s(d) == s(ticket_z6) else 0, "config",
+            note=f"三位数字各不相同且顺序不限中 {z6} 元",
             play_type="zu6", max_distinct_bets=120, overlap_mode="disjoint",
             tier_fn=lambda d: "zu6",
         ),
@@ -195,6 +198,7 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
                    play_type="guess_size", max_distinct_bets=2, overlap_mode="disjoint"),
             _entry("guess_parity", "猜奇偶（猜全奇）",
                    lambda d: int(prizes.get("guess_parity", 8)) if all(x % 2 == 1 for x in d) else 0, "rule_text",
+                   "三位全为奇数（13579）或全为偶数（02468）即中 8 元",
                    play_type="guess_parity", max_distinct_bets=2, overlap_mode="disjoint"),
             _entry("guess_triple", "猜三同（豹子）",
                    lambda d: int(prizes.get("guess_triple", 104)) if d[0] == d[1] == d[2] else 0, "rule_text",

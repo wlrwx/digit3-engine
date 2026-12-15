@@ -62,7 +62,7 @@ export function renderEquityChart(wf) {
       <line class="zero-line" x1="${M.left}" y1="${f(zeroY)}" x2="${W - M.right}" y2="${f(zeroY)}" />
       <text x="${M.left - 6}" y="${f(M.top + 8)}" text-anchor="end">${Math.round(maxY)}元</text>
       <text x="${M.left - 6}" y="${f(zeroY + 4)}" text-anchor="end">0元</text>
-      <text x="${M.left - 6}" y="${f(H - M.bottom)}" text-anchor="end">${Math.round(minY)}元</text>
+      <text x="${M.left - 6}" y="${f(H - M.bottom - 3)}" text-anchor="end">${Math.round(minY)}元</text>
       <text x="${M.left}" y="${H - 6}" text-anchor="start">${curve[0].issue}</text>
       <text x="${W - M.right}" y="${H - 6}" text-anchor="end">${curve[curve.length - 1].issue}</text>
       ${band}${lines}
@@ -113,7 +113,7 @@ export function renderArenaChart(arenaWin) {
       <line class="zero-line" x1="${M.left}" y1="${f(zeroY)}" x2="${W - M.right}" y2="${f(zeroY)}" />
       <text x="${M.left - 6}" y="${f(M.top + 8)}" text-anchor="end">${Math.round(maxY)}元</text>
       <text x="${M.left - 6}" y="${f(zeroY + 4)}" text-anchor="end">0元</text>
-      <text x="${M.left - 6}" y="${f(H - M.bottom)}" text-anchor="end">${Math.round(minY)}元</text>
+      <text x="${M.left - 6}" y="${f(H - M.bottom - 3)}" text-anchor="end">${Math.round(minY)}元</text>
       <text x="${M.left}" y="${H - 6}" text-anchor="start">${curve[0].issue}</text>
       <text x="${W - M.right}" y="${H - 6}" text-anchor="end">${curve[curve.length - 1].issue}</text>
       ${lines}

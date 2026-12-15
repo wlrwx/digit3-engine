@@ -265,17 +265,42 @@ def append_verified_draws(
     else:
         kept_records = existing_records
 
-    existing_issues = {r.issue for r in kept_records}
+    existing_by_issue: Dict[str, int] = {r.issue: idx for idx, r in enumerate(kept_records)}
     unique_new: Dict[str, RawDrawCandidate] = {}
+    enriched_count = 0
     for c in verified_candidates:
-        if c.issue not in existing_issues and c.issue not in unique_new:
+        if c.issue in existing_by_issue:
+            idx = existing_by_issue[c.issue]
+            r = kept_records[idx]
+            if (
+                is_official_source(r.source_type)
+                and (not r.draw_date or not c.draw_date or r.draw_date == c.draw_date)
+                and r.digits == (c.d1, c.d2, c.d3)
+            ):
+                new_sales = c.sales_rmb if (r.sales_rmb == 0 and c.sales_rmb > 0) else r.sales_rmb
+                new_t1 = c.trial_d1 if (r.trial_d1 is None and c.trial_d1 is not None) else r.trial_d1
+                new_t2 = c.trial_d2 if (r.trial_d2 is None and c.trial_d2 is not None) else r.trial_d2
+                new_t3 = c.trial_d3 if (r.trial_d3 is None and c.trial_d3 is not None) else r.trial_d3
+                new_src = "official_verified" if ("_single" in r.source_type and c.source_name == "official_verified") else r.source_type
+                if (new_sales, new_t1, new_t2, new_t3, new_src) != (
+                    r.sales_rmb, r.trial_d1, r.trial_d2, r.trial_d3, r.source_type
+                ):
+                    kept_records[idx] = DrawRecord(
+                        lottery=r.lottery, issue=r.issue, draw_date=r.draw_date or c.draw_date,
+                        d1=r.d1, d2=r.d2, d3=r.d3,
+                        trial_d1=new_t1, trial_d2=new_t2, trial_d3=new_t3,
+                        sales_rmb=new_sales, is_promo=r.is_promo,
+                        limit_note=r.limit_note, source_type=new_src,
+                    )
+                    enriched_count += 1
+        elif c.issue not in unique_new:
             unique_new[c.issue] = c
 
     new_list = list(unique_new.values())
-    skipped = len(verified_candidates) - len(new_list)
+    skipped = len(verified_candidates) - len(new_list) - enriched_count
 
-    if not new_list and removed_demo == 0:
-        return {"appended": 0, "skipped_existing": skipped, "removed_demo": 0}
+    if not new_list and removed_demo == 0 and enriched_count == 0:
+        return {"appended": 0, "skipped_existing": skipped, "removed_demo": 0, "enriched": 0}
 
     # 合并并按期号严格升序原子落盘，避免历史补采破坏升序校验
     combined: List[Tuple[str, List[object]]] = [
@@ -297,6 +322,7 @@ def append_verified_draws(
         "appended": len(new_list),
         "skipped_existing": skipped,
         "removed_demo": removed_demo,
+        "enriched": enriched_count,
     }
 
 

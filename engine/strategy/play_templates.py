@@ -175,6 +175,7 @@ def _build_variance_profile(
     payout_pmf: Optional[List[dict]] = None,
     exact_sigma_rmb: Optional[float] = None,
     expected_payout_rmb: Optional[float] = None,
+    tier: Optional[str] = None,
 ) -> dict:
     """精确计算单期离散分布的期望盈亏、标准差与 95% 分位最长连黑期数。"""
     exp_payout = expected_payout_rmb if expected_payout_rmb is not None else hit_prob * single_hit_prize_rmb
@@ -186,7 +187,7 @@ def _build_variance_profile(
     if payout_pmf is None:
         payout_pmf = [
             {"payout": 0, "prob": round(1.0 - hit_prob, 9), "tier": None},
-            {"payout": single_hit_prize_rmb, "prob": round(hit_prob, 9), "tier": None},
+            {"payout": single_hit_prize_rmb, "prob": round(hit_prob, 9), "tier": tier},
         ]
     p95_miss_streak = math.ceil(math.log(0.05) / math.log(1.0 - hit_prob)) if hit_prob < 1.0 else 0
     return {
@@ -275,6 +276,20 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
                 note="3D 专有低波动选项：猜中指定位置 1 个数字即中，返奖率 50.0%，波动最小。",
             ),
         ])
+    if lottery == "pl3":
+        profiles.append(
+            _build_variance_profile(
+                profile_id="pl3_zu6_light",
+                name="排列3 · 轻仓组六精选（3注）",
+                tickets_count=3,
+                cost_rmb=6,
+                hit_prob=18 / 1000.0,
+                single_hit_prize_rmb=173,
+                risk_level="LOW",
+                note="轻仓防守档（6元）：将每期期望亏损压低至 2.89 元，连亏4期降档优先使用。",
+                tier="zu6",
+            )
+        )
     profiles.extend([
         _build_variance_profile(
             profile_id="dantuo_8",
@@ -285,6 +300,7 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
             single_hit_prize_rmb=173,
             risk_level="LOW",
             note="单期成本低于预算锁（16元），波动温和，适合轻预算体验。",
+            tier="zu6",
         ),
         _build_variance_profile(
             profile_id="zu6_10",
@@ -295,6 +311,7 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
             single_hit_prize_rmb=173,
             risk_level="LOW",
             note="主力低方差方案：平均约 16.7 期中 1 次，体感均衡。",
+            tier="zu6",
         ),
         _build_variance_profile(
             profile_id="zu3_10",
@@ -305,6 +322,7 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
             single_hit_prize_rmb=346,
             risk_level="MEDIUM",
             note="组三理论仅占 27%，中高波动，连黑 60–99 期属常见概率事件。",
+            tier="zu3",
         ),
         _build_variance_profile(
             profile_id="zhixuan_10",
@@ -315,6 +333,7 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
             single_hit_prize_rmb=1040,
             risk_level="HIGH",
             note="极高波动：与组六数学期望几乎一致，但标准差放大 2.5 倍，连黑可达数百期。",
+            tier="zhixuan",
         ),
     ])
     return [p for p in profiles if p["cost_rmb"] <= budget_cap_rmb]

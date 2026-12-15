@@ -55,7 +55,7 @@ function recordCard(rec) {
     ? html`<div class="chips mt-6">${spKeys.map((k) => {
         const sp = spMap[k];
         const txt = sp.hit === true
-          ? `${sp.name}：中 ${sp.hit_code || ''} (+${sp.net_rmb}元)`
+          ? `${sp.name}：中 ${sp.hit_code || ''} (${signed(sp.net_rmb)}元)`
           : sp.hit === false ? `${sp.name}：未中 (${sp.net_rmb}元)` : `${sp.name}：待开奖`;
         return html`<span class="chip${sp.hit ? ' hit' : ''}">${txt}</span>`;
       })}</div>`

@@ -110,14 +110,16 @@ export function renderTemplates() {
       : [{ payout: 0, prob: 1 - t.theoretical_hit_prob }, { payout: t.single_hit_prize_rmb + (promo ? Number(uplift[t.play_type] || 0) : 0), prob: t.theoretical_hit_prob }];
     const m = evaluatePmf(pmf, t.cost_rmb);
     const bonus = promo ? Number(uplift[t.play_type] || 0) : 0;
-    const prize = t.single_hit_prize_rmb + bonus;
+    const prizeLabel = t.play_type === 'mix' && promo
+      ? `${t.single_hit_prize_rmb + Number(uplift.zu6 || 0)} / ${346 + Number(uplift.zu3 || 0)} / ${1040 + Number(uplift.zhixuan || 0)} 元`
+      : `${t.single_hit_prize_rmb + bonus} 元`;
     return html`
       <tr>
         <td>${t.name}</td>
         <td>${t.tickets_count}</td>
         <td>${t.cost_rmb} 元</td>
         <td>${pct(t.theoretical_hit_prob)}</td>
-        <td>${prize} 元${promo ? html` <span class="tag ACCUMULATING">派奖试算</span>` : ''}</td>
+        <td>${prizeLabel}${promo ? html` <span class="tag ACCUMULATING">派奖试算</span>` : ''}</td>
         <td>${pct(m.rtp, 2)}</td>
         <td class="muted">${t.note}</td>
       </tr>`;

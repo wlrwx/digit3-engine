@@ -33,7 +33,16 @@ export function renderOptimizer() {
   const sortKey = $('opt-sort').value;
 
   const ctx = optimizerCtx(b);
-  const allRanked = rankCandidates(candidates(), { budget, promo, sortKey, allocMode, paretoOnly: false, ctx });
+  const rawRanked = rankCandidates(candidates(), { budget, promo, sortKey, allocMode, paretoOnly: false, ctx });
+  const deduped = [];
+  const seenEval = new Set();
+  for (const r of rawRanked) {
+    const k = `${r.spend}|${r.hitProb.toFixed(4)}|${r.rtp.toFixed(4)}|${r.sigma.toFixed(2)}`;
+    if (seenEval.has(k)) continue;
+    seenEval.add(k);
+    deduped.push(r);
+  }
+  const allRanked = deduped;
   const ranked = paretoOnly ? allRanked.filter((x) => x.isPareto) : allRanked;
 
   if (!ranked.length) {
@@ -83,24 +92,31 @@ export function renderPromoCompare() {
   const ctx = optimizerCtx(b);
 
   const rows = candidates()
-    .filter((c) => promoBonus(c, uplift) > 0 && !c.repeatable)
+    .filter((c) => !c.repeatable)
     .map((c) => {
       const e0 = evaluate(c, 1e9, false, 'coverage', ctx);
       const e1 = evaluate(c, 1e9, true, 'coverage', ctx);
-      return { c, bonus: promoBonus(c, uplift), e0, e1 };
+      const bonus = promoBonus(c, uplift) || e1.bonus || 0;
+      return { c, bonus, e0, e1 };
     })
+    .filter((row) => row.e1.rtp > row.e0.rtp + 1e-6)
     .sort((a, b) => b.e1.rtp - a.e1.rtp);
 
   setText('promo-bonus-note', `试算口径：直选 +${uplift.zhixuan || 0} / 组三 +${uplift.zu3 || 0} / 组六 +${uplift.zu6 || 0} / 3D和数12·15 +${uplift.hezhi_12_15 || 0} 元（仅官方派奖期有效，以官网公告为准）`);
-  setHtml('promo-tbody', rows.map(({ c, bonus, e0, e1 }) => html`
-    <tr>
-      <td>${c.name}</td><td>${c.cost} 元</td><td>${pct(e0.hitProb, 2)}</td>
-      <td>${Math.round(c.prize)} → <strong>${Math.round(c.prize + bonus)}</strong> 元</td>
-      <td>${pct(e0.rtp, 2)}</td>
-      <td><strong>${pct(e1.rtp, 2)}</strong></td>
-      <td class="${e1.rtp >= 1 ? 'pos' : ''}">${signed(((e1.rtp - e0.rtp) * 100).toFixed(2))} 个百分点</td>
-      <td class="muted">${e1.rtp >= 1 ? '返奖率 ≥100%' : '仍 <100%'}</td>
-    </tr>`));
+  setHtml('promo-tbody', rows.map(({ c, bonus, e0, e1 }) => {
+    const prizeText = c.playType === 'mix'
+      ? html`173/346/1040 → <strong>${173 + Number(uplift.zu6 || 0)}/${346 + Number(uplift.zu3 || 0)}/${1040 + Number(uplift.zhixuan || 0)}</strong> 元`
+      : html`${Math.round(c.prize)} → <strong>${Math.round(c.prize + bonus)}</strong> 元`;
+    return html`
+      <tr>
+        <td>${c.name}</td><td>${c.cost} 元</td><td>${pct(e0.hitProb, 2)}</td>
+        <td>${prizeText}</td>
+        <td>${pct(e0.rtp, 2)}</td>
+        <td><strong>${pct(e1.rtp, 2)}</strong></td>
+        <td class="${e1.rtp >= 1 ? 'pos' : ''}">${signed(((e1.rtp - e0.rtp) * 100).toFixed(2))} 个百分点</td>
+        <td class="muted">${e1.rtp >= 1 ? '返奖率 ≥100%' : '仍 <100%'}</td>
+      </tr>`;
+  }));
 
   const thresholds = (b && b.promo_thresholds) || [];
   setHtml('promo-threshold-tbody', thresholds.map((t) => html`
@@ -208,7 +224,7 @@ export function runSimulation() {
     ${kpi(`第 ${periods} 期中位本金`, `${Math.round(sim.medianFinal)} 元`)}
     ${kpi('5% ~ 95% 终值区间', `${Math.round(sim.p5Final)} ~ ${Math.round(sim.p95Final)} 元`)}
     ${kpi('单期期望亏损', `${e.expectedLoss.toFixed(2)} 元`)}
-    ${kpi('95% 最长净亏连黑', `${sim.p95MaxMiss} 期`)}`);
+    ${kpi('95% 最长净亏连黑', `${Math.round(sim.p95MaxMiss)} 期`)}`);
   renderFanChart('sim-chart', sim, bankroll, guarded);
   setText('sim-note', `${sim.paths} 条多档离散 PMF 模拟路径（种子 ${state.simSeed}）。浅带 5%~95%，深带 25%~75%，蓝线无风控中位数，橙虚线均值${guarded ? '，绿实线开启主动风控中位数' : ''}。`);
 }

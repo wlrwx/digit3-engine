@@ -17,6 +17,7 @@ from engine.prediction.strategies import (
 )
 from engine.review.archive import build_forecast_archive
 from engine.sources.draw_loader import DrawRecord, load_draws, load_lottery_configs
+from engine.sources.fetcher import RawDrawCandidate, append_verified_draws
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -102,8 +103,34 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
         pl_draws = load_draws(ROOT_DIR, "pl3")
         rec_pl = generate_recommendations("pl3", "2026335", pl_draws, RecommenderParams())
         self.assertIn("pl3_zu6_light", rec_pl["structural_plays"])
+        self.assertIn("pl3_zu6_quad", rec_pl["structural_plays"])
         self.assertEqual(rec_pl["structural_plays"]["pl3_zu6_light"]["cost_rmb"], 6)
         self.assertEqual(rec_pl["structural_plays"]["pl3_zu6_light"]["tickets_count"], 3)
+        self.assertEqual(rec_pl["structural_plays"]["pl3_zu6_quad"]["cost_rmb"], 8)
+        self.assertEqual(rec_pl["structural_plays"]["pl3_zu6_quad"]["tickets_count"], 4)
+
+    def test_append_verified_draws_enriches_zero_sales_and_single_source_safely(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
+            initial = RawDrawCandidate(
+                "pl3", "2026334", "2026-12-14", 7, 8, 9, sales_rmb=0, source_name="official_500_fallback_single"
+            )
+            append_verified_draws(tmp_root, "pl3", [initial])
+            # 同号补齐销售额并升级为双源 verified
+            enriched = RawDrawCandidate(
+                "pl3", "2026334", "2026-12-14", 7, 8, 9, sales_rmb=39477874, source_name="official_verified"
+            )
+            # 号码不匹配的恶意覆盖不得生效
+            bad = RawDrawCandidate(
+                "pl3", "2026334", "2026-12-14", 1, 2, 3, sales_rmb=999, source_name="official_verified"
+            )
+            res = append_verified_draws(tmp_root, "pl3", [enriched, bad])
+            self.assertEqual(res["enriched"], 1)
+            loaded = load_draws(tmp_root, "pl3")
+            self.assertEqual(loaded[0].sales_rmb, 39477874)
+            self.assertEqual(loaded[0].source_type, "official_verified")
+            self.assertEqual(loaded[0].digits, (7, 8, 9))
 
     def test_archive_promo_settlement_matches_ledger_and_handles_legacy_snapshots(self) -> None:
         promo_cfg = {"uplift_rmb": {"zhixuan": 0, "zu3": 0, "zu6": 20, "hezhi_12_15": 3}}

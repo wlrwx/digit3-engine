@@ -132,6 +132,19 @@ class TestExactRtpAndTemplates(unittest.TestCase):
         self.assertGreater(g1d3["rtp"], g1d3_base["rtp"])
         self.assertTrue(any(x.get("tiers") for x in g1d3_base["payout_pmf"] if x["payout"] > 0))
 
+    def test_variance_profiles_carry_tier_and_rtp_notes_non_empty(self) -> None:
+        for lot in ("pl3", "fc3d"):
+            t = build_rtp_table(lot, CFG[lot])
+            for row in t["plays"]:
+                self.assertTrue(row["note"].strip(), f"{lot}:{row['play_id']} note empty")
+            vp = {p["profile_id"]: p for p in compute_variance_profiles(lot, 20)}
+            self.assertEqual([x["tier"] for x in vp["zu3_10"]["payout_pmf"] if x["payout"] > 0], ["zu3"])
+            self.assertEqual([x["tier"] for x in vp["zu6_10"]["payout_pmf"] if x["payout"] > 0], ["zu6"])
+            self.assertEqual([x["tier"] for x in vp["zhixuan_10"]["payout_pmf"] if x["payout"] > 0], ["zhixuan"])
+        pl3_vp = {p["profile_id"]: p for p in compute_variance_profiles("pl3", 20)}
+        self.assertIn("pl3_zu6_light", pl3_vp)
+        self.assertEqual(pl3_vp["pl3_zu6_light"]["cost_rmb"], 6)
+
 
 if __name__ == "__main__":
     unittest.main()
