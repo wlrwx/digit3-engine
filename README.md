@@ -4,9 +4,12 @@
 
 > **免责声明**：本项目仅用于概率统计研究、彩民圈术语标准化与系统开发验证，**不构成任何购彩建议，不承诺任何命中率或收益**。排列3与福彩3D均为独立随机事件，长期数学期望为负。
 
-## 核心能力覆盖（v0.5）
+## 核心能力覆盖（v0.8）
 
-- **五大玩法完整纳入**：`直选（定位精选）`、`和值（主走廊组六精选，3D 另附官方 14 档和数单注口径）`、`胆拖（排3不定位2胆全拖 / 3D同步附定位胆拖）`、`组三（对子精选）`、`组六（10选5半包复式）`，均独立控在 20 元预算上限内并明确提示择一参考。
+- **结构性优势方案与五大玩法兼容**：完整保留原有 `直选 / 和值 / 胆拖 / 组三 / 组六`（控在 ≤ 20 元预算上限并兼容历史 SHA-256 锁盘哈希链），同时纳入 **3D 官方和数 12+15**（RTP **54.75%**，全场最低亏损率 **45.25%**，命中即盈利）、**3D 和数 12–15 四点**（8 元，命中率 **29.6%**）与 **3D 猜1D 3 码覆盖**（6 元，命中率 **65.7%**，精确 RTP **52.00%**），排列3附带**轻仓组六 3 注**（6 元防守）。
+- **多策略实验室（Strategy Arena · 6 策略并行 Walk-Forward）**：`engine/prediction/strategies.py` + `engine/backtest/arena.py` 在 30 / 100 / 全量窗口上严格无未来函数并行对比 `uniform_zu6_baseline`、`model_zu6_s75`、`model_zu6_s90`、`structural_min_loss`、`structural_high_hit`、`active_risk_paced`，输出实测命中率、净盈利概率、实际亏损率 vs 理论亏损率、最大回撤、相对默认策略少亏金额与 Holm 校正 `p` 值。
+- **1000 号精确离散 PMF 优化器与派奖回本门槛**：`engine/strategy/exact_portfolio.py` 对 000–999 全枚举计算所有玩法的精确奖金分布（`payout_pmf`）、精确 $\sigma$、帕累托非支配前沿，并计算达 60% / 75% / 90% / 100% 回本所需的单注加奖门槛。
+- **主动风控状态机**：`engine/strategy/budget_guard.py` 输出可执行 `action_plan`（`NORMAL` / `DOWNSHIFT` / `PAUSE` / `PROMO_BOOST`），以净亏（`net < 0`）统计连黑，4 期连亏或月亏达 70% 自动降档轻仓，8 期连亏或触及月度止损自动休战冷却。
 - **全维度缩水筛选工作台**：支持**直选单式 / 组选去重切换**、和值（主走廊 12–16 / 杀极端区）、跨度（3–7）、形态（组六/组三/豹子）、胆码/杀号、大小比、单双比、质合比（圈内口径 `12357` 质）、边中比（`89012` 边）、012 路结构、排除定位拖拉机（16注）与组选顺子（48注）、按权重截断至 20 元预算内、一键复制号码及派奖加奖试算。
 - **多窗口滚动回测与 SVG 盈亏曲线**：严格按时间顺序（Zero Look-Ahead）支持近 10 / 30 / 100 期逐日滚动推演，内置零依赖 SVG 累计盈亏对比曲线（五大玩法 vs 随机理论期望 + **随机 5%~95% 精确区间带**）。
 - **统计判读以"是否落在随机区间内"为准**：随机对照不再输出单条随机抽签路径（其噪声与模型曲线同量级，并排展示极易误读），改为用泊松二项卷积给出累计净盈亏的精确 5%/95% 分位；命中率同步给出 Clopper-Pearson 精确 95% 置信区间与相对理论概率的双侧精确二项检验 `p` 值。
@@ -26,9 +29,9 @@ digit3-engine/
 ├── docs/                   # UI_DESIGN.md / EXPERIMENT_REGISTRY.md / DATA_SCHEMA.md / BACKTEST_REVIEW.md / RULES_REFERENCE.md（含各玩法返奖率表）/ INTEGRITY.md（锁盘哈希链）
 ├── engine/
 │   ├── sources/            # draw_loader.py（隔离加载与跨年期号）+ fetcher.py（双源抓取与交叉核验）
-│   ├── prediction/         # morphology.py（全维度切号与组选去重）+ stats.py + recommender.py（五大玩法生成）
-│   ├── strategy/           # play_templates.py（圈内手法速算）+ budget_guard.py（月度止损与连黑熔断）+ rtp_table.py（各玩法返奖率精确表）+ prizes.py（派奖期按期奖金）
-│   ├── backtest/           # walk_forward.py（多窗口滚动回测与曲线）+ experiments.py（精确二项冻结实验）
+│   ├── prediction/         # morphology.py（全维度切号与组选去重）+ stats.py + recommender.py（五大玩法+结构优势方案）+ strategies.py（6策略协议）
+│   ├── strategy/           # play_templates.py（精确PMF模板）+ exact_portfolio.py（1000号帕累托与派奖门槛）+ budget_guard.py（主动风控状态机）+ rtp_table.py + prizes.py
+│   ├── backtest/           # walk_forward.py（多窗口滚动回测与曲线）+ arena.py（6策略并行实验台）+ experiments.py（精确二项冻结实验）
 │   ├── integrity/          # lock_chain.py（SHA-256防篡改锁盘）
 │   ├── review/             # ledger.py（真实锁盘结算 + 固定基线对照 + 月度风控统计）
 │   ├── main.py / selfcheck.py / build_site.py
