@@ -11,7 +11,7 @@ from engine.strategy.exact_portfolio import (
     evaluate_pmf,
 )
 from engine.strategy.play_templates import compute_variance_profiles, evaluate_play_template
-from engine.strategy.rtp_table import ALL_DRAWS, build_rtp_table
+from engine.strategy.rtp_table import build_rtp_table
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CFG = load_lottery_configs(ROOT_DIR)
@@ -111,6 +111,26 @@ class TestExactRtpAndTemplates(unittest.TestCase):
         for r in rows:
             roundtrip = (r["base_expected_payout_rmb"] + r["hit_prob"] * r["uplift_for_rtp_100"]) / r["cost_rmb"]
             self.assertAlmostEqual(roundtrip, 1.0, places=3)
+
+    def test_hezhi_pack_and_guess_1d_pmf_carry_tier_tags_for_promo(self) -> None:
+        hp = CFG["fc3d"]["hezhi_prizes_rmb"]
+        p2 = enumerate_hezhi_pack((12, 15), hp)
+        self.assertEqual([x["tier"] for x in p2["payout_pmf"] if x["payout"] > 0], ["hezhi_12_15"])
+
+        # 11/16 与 12/15 同为 15 元但属于不同加奖档位，必须分桶不混淆
+        p6 = enumerate_hezhi_pack((11, 12, 13, 14, 15, 16), hp)
+        tiers_at_15 = {x["tier"] for x in p6["payout_pmf"] if x["payout"] == 15}
+        self.assertEqual(tiers_at_15, {"hezhi_12_15", "hezhi_other"})
+
+        # variance_profiles 的 fc3d_hezhi_12_15 也应带 tier 标签
+        vp = {p["profile_id"]: p for p in compute_variance_profiles("fc3d", 20)}
+        self.assertEqual([x["tier"] for x in vp["fc3d_hezhi_12_15"]["payout_pmf"] if x["payout"] > 0], ["hezhi_12_15"])
+
+        # 猜1D 带加奖时可精确叠加
+        g1d3 = enumerate_guess_1d_pack(3, CFG["fc3d"]["prizes_rmb"], uplift={"guess_1d_1": 1})
+        g1d3_base = enumerate_guess_1d_pack(3, CFG["fc3d"]["prizes_rmb"])
+        self.assertGreater(g1d3["rtp"], g1d3_base["rtp"])
+        self.assertTrue(any(x.get("tiers") for x in g1d3_base["payout_pmf"] if x["payout"] > 0))
 
 
 if __name__ == "__main__":

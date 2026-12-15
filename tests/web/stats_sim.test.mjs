@@ -121,3 +121,36 @@ test('帕累托标记与离散 PMF 主动风控模拟对照', () => {
   assert.ok(cmp.guarded.ruinProb <= cmp.unguarded.ruinProb);
   assert.ok(cmp.guarded.meanFinal >= cmp.unguarded.meanFinal);
 });
+
+test('派奖与倍投口径修复：和数包按 tier 精确加奖，倍投不计入虚假加奖额', () => {
+  const hezhiPack1215 = {
+    id: 'hezhi_pack_12_15', name: '3D 和数 12+15', cost: 4, p: 0.146, prize: 15, rtp: 0.5475,
+    verified: true, repeatable: false, maxDistinctBets: 1, overlapMode: 'disjoint',
+    playType: 'hezhi_12_15', source: '和数精选', note: '',
+    payoutPmf: [
+      { payout: 0, prob: 0.854, tier: null },
+      { payout: 15, prob: 0.146, tier: 'hezhi_12_15' },
+    ],
+  };
+  const hpPromo = evaluate(hezhiPack1215, 20, true, 'coverage', { promoUplift: { hezhi_12_15: 3 } });
+  assert.ok(Math.abs(hpPromo.rtp - 0.657) < 1e-6);
+  assert.equal(hpPromo.bonus, 3);
+
+  const triple = {
+    id: 'guess_triple', name: '猜三同', cost: 2, p: 0.01, prize: 104, rtp: 0.52,
+    verified: false, repeatable: true, maxDistinctBets: 1, overlapMode: 'single_event',
+    playType: 'guess_triple', source: '单注玩法', note: '',
+    payoutPmf: [{ payout: 0, prob: 0.99, tier: null }, { payout: 104, prob: 0.01, tier: null }],
+  };
+  const trPromo = evaluate(triple, 20, true, 'coverage', { promoUplift: { zu6: 20 } });
+  assert.equal(trPromo.bonus, 0);
+
+  const zu6 = {
+    id: 'zu6', name: '组选六', cost: 2, p: 0.006, prize: 173, rtp: 0.519,
+    verified: true, repeatable: true, maxDistinctBets: 120, overlapMode: 'disjoint',
+    playType: 'zu6', source: '单注玩法', note: '',
+    payoutPmf: [{ payout: 0, prob: 0.994, tier: null }, { payout: 173, prob: 0.006, tier: 'zu6' }],
+  };
+  const zu6MultPromo = evaluate(zu6, 20, true, 'multiplier', { promoUplift: { zu6: 20 } });
+  assert.equal(zu6MultPromo.bonus, 200);
+});

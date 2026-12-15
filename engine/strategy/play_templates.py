@@ -1,8 +1,9 @@
 import math
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from engine.strategy.rtp_table import exact_distribution
+from engine.strategy.rtp_table import ALL_DRAWS, exact_distribution
 
 
 @dataclass(frozen=True)
@@ -211,10 +212,30 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
     """在 <= 20 元同等娱乐预算下，对比不同玩法的精确波动（标准差）与 95% 连黑预期。"""
     profiles: List[dict] = []
     if lottery == "fc3d":
-        g1d3 = exact_distribution(
-            lambda d: sum({1: 2, 2: 12, 3: 230}.get(d.count(x), 0) for x in (0, 1, 2)),
-            cost=6,
-        )
+        g1d_counts: Counter = Counter()
+        tier_names = {1: "guess_1d_1", 2: "guess_1d_2", 3: "guess_1d_3"}
+        table = {1: 2, 2: 12, 3: 230}
+        for d in ALL_DRAWS:
+            pay = 0
+            tc: Dict[str, int] = {}
+            for x in (0, 1, 2):
+                c = d.count(x)
+                if c > 0:
+                    pay += table[c]
+                    t = tier_names[c]
+                    tc[t] = tc.get(t, 0) + 1
+            g1d_counts[(pay, tuple(sorted(tc.items())))] += 1
+        g1d3_pmf = []
+        for (pay, tkey), cnt in sorted(g1d_counts.items()):
+            item: dict = {"payout": pay, "prob": round(cnt / 1000.0, 9), "tier": None}
+            if tkey:
+                item["tiers"] = dict(tkey)
+            g1d3_pmf.append(item)
+        g1d3_hit = sum(cnt for (pay, _), cnt in g1d_counts.items() if pay > 0) / 1000.0
+        g1d3_exp = sum(pay * cnt for (pay, _), cnt in g1d_counts.items()) / 1000.0
+        g1d3_sq = sum((pay * pay) * cnt for (pay, _), cnt in g1d_counts.items()) / 1000.0
+        g1d3_sigma = math.sqrt(max(0.0, g1d3_sq - g1d3_exp * g1d3_exp))
+
         profiles.extend([
             _build_variance_profile(
                 profile_id="fc3d_hezhi_12_15",
@@ -225,19 +246,23 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
                 single_hit_prize_rmb=15,
                 risk_level="LOW",
                 note="3D 结构性最低亏损率组合：返奖率 54.75%（亏损率 45.25%），命中即盈利。",
+                payout_pmf=[
+                    {"payout": 0, "prob": 0.854, "tier": None},
+                    {"payout": 15, "prob": 0.146, "tier": "hezhi_12_15"},
+                ],
             ),
             _build_variance_profile(
                 profile_id="fc3d_guess1d_3",
                 name="福彩3D · 猜1D 3码覆盖（3注）",
                 tickets_count=3,
                 cost_rmb=6,
-                hit_prob=g1d3["hit_prob"],
+                hit_prob=g1d3_hit,
                 single_hit_prize_rmb=2,
                 risk_level="LOW",
                 note="3D 高命中覆盖：开奖号含3码中任一码即返奖（65.7%命中），精确返奖率 52.0%。",
-                payout_pmf=g1d3["payout_pmf"],
-                exact_sigma_rmb=g1d3["exact_sigma_rmb"],
-                expected_payout_rmb=g1d3["expected_payout_rmb"],
+                payout_pmf=g1d3_pmf,
+                exact_sigma_rmb=g1d3_sigma,
+                expected_payout_rmb=g1d3_exp,
             ),
             _build_variance_profile(
                 profile_id="fc3d_1d_10x",

@@ -24,7 +24,6 @@ from engine.strategy.exact_portfolio import (
     evaluate_pmf,
 )
 from engine.strategy.prizes import effective_prize, promo_uplift_for_draw
-from engine.strategy.rtp_table import build_rtp_table
 
 ALL_STRATEGY_IDS = (
     "uniform_zu6_baseline",

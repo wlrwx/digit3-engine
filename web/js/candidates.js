@@ -51,12 +51,27 @@ function applyPromoToPmf(pmf, promo, promoUplift) {
   for (const row of pmf) {
     const pay = Number(row.payout || 0);
     const tier = row.tier || null;
-    const bonus = pay > 0 && tier ? Number(promoUplift[tier] || 0) : 0;
+    const tiers = row.tiers || null;
+    let bonus = 0;
+    if (pay > 0) {
+      if (tiers) {
+        for (const [t, cnt] of Object.entries(tiers)) {
+          bonus += Number(cnt || 0) * Number(promoUplift[t] || 0);
+        }
+      } else if (tier) {
+        bonus = Number(promoUplift[tier] || 0);
+      }
+    }
     const nextPay = pay + bonus;
-    const key = `${nextPay}|${tier || ''}`;
+    const tiersKey = tiers ? JSON.stringify(Object.entries(tiers).sort()) : '';
+    const key = `${nextPay}|${tier || ''}|${tiersKey}`;
     const prev = map.get(key);
     if (prev) prev.prob += Number(row.prob || 0);
-    else map.set(key, { payout: nextPay, prob: Number(row.prob || 0), tier });
+    else {
+      const item = { payout: nextPay, prob: Number(row.prob || 0), tier };
+      if (tiers) item.tiers = tiers;
+      map.set(key, item);
+    }
   }
   return [...map.values()].sort((a, b) => a.payout - b.payout);
 }
@@ -69,7 +84,9 @@ function scaleDisjointPmf(pmf, n) {
     if (pay > 0) {
       const p = Number(row.prob || 0) * n;
       missProb -= p;
-      out.push({ payout: pay, prob: p, tier: row.tier || null });
+      const item = { payout: pay, prob: p, tier: row.tier || null };
+      if (row.tiers) item.tiers = row.tiers;
+      out.push(item);
     }
   }
   out.unshift({ payout: 0, prob: Math.max(0, missProb), tier: null });
@@ -77,7 +94,11 @@ function scaleDisjointPmf(pmf, n) {
 }
 
 function multiplyPmf(pmf, mult) {
-  return pmf.map((row) => ({ payout: Number(row.payout || 0) * mult, prob: Number(row.prob || 0), tier: row.tier || null }));
+  return pmf.map((row) => {
+    const item = { payout: Number(row.payout || 0) * mult, prob: Number(row.prob || 0), tier: row.tier || null };
+    if (row.tiers) item.tiers = row.tiers;
+    return item;
+  });
 }
 
 export function buildCandidates(bundle) {
@@ -196,23 +217,9 @@ export function buildCandidates(bundle) {
 
 export const promoBonus = (c, promoUplift = PROMO_BONUS) => (c.playType ? Number(promoUplift[c.playType] || 0) : 0);
 
-/**
- * 精确评估一个候选在给定预算、加奖与资金分配方式下的真实离散指标
- * @param {object} c
- * @param {number} budget
- * @param {boolean} promo
- * @param {'coverage'|'multiplier'} allocMode
- * @param {{coverageTables?: object, promoUplift?: object}} ctx
- */
-export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx = {}) {
-  if (!Number.isFinite(budget) || c.cost > budget) return null;
-  const promoUplift = ctx.promoUplift || PROMO_BONUS;
+function resolveScaledPmf(c, maxN, promo, promoUplift, allocMode, covTables) {
   const rawPmf = c.payoutPmf || defaultPmf(c.p, c.prize, c.playType || null);
   const basePmf = applyPromoToPmf(rawPmf, promo, promoUplift);
-
-  const maxN = Math.floor(budget / c.cost);
-  if (maxN < 1) return null;
-
   let n = 1;
   let pmf = basePmf;
   let cappedByCoverage = false;
@@ -226,11 +233,8 @@ export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx =
     pmf = multiplyPmf(basePmf, n);
     modeNote = n > 1 ? `同号 ${n} 倍投` : '';
   } else {
-    // 分号覆盖模式
     const overlapMode = c.overlapMode || 'disjoint';
     const maxDistinct = Number(c.maxDistinctBets || maxN);
-    const covTables = ctx.coverageTables || {};
-
     if (overlapMode === 'single_event') {
       n = maxN;
       pmf = multiplyPmf(basePmf, n);
@@ -260,10 +264,34 @@ export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx =
       modeNote = n > 1 ? '存在非对称重叠，按单注倍投精确计' : '';
     }
   }
+  return { n, pmf, cappedByCoverage, fallbackToMultiplier, modeNote };
+}
+
+/**
+ * 精确评估一个候选在给定预算、加奖与资金分配方式下的真实离散指标
+ * @param {object} c
+ * @param {number} budget
+ * @param {boolean} promo
+ * @param {'coverage'|'multiplier'} allocMode
+ * @param {{coverageTables?: object, promoUplift?: object}} ctx
+ */
+export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx = {}) {
+  if (!Number.isFinite(budget) || c.cost > budget) return null;
+  const promoUplift = ctx.promoUplift || PROMO_BONUS;
+  const covTables = ctx.coverageTables || {};
+  const maxN = Math.floor(budget / c.cost);
+  if (maxN < 1) return null;
+
+  const { n, pmf, cappedByCoverage, fallbackToMultiplier, modeNote } = resolveScaledPmf(
+    c, maxN, promo, promoUplift, allocMode, covTables,
+  );
+  const noPromo = promo
+    ? resolveScaledPmf(c, maxN, false, promoUplift, allocMode, covTables)
+    : null;
 
   const spend = n * c.cost;
   const m = evaluatePmf(pmf, spend);
-  const baseEval = evaluatePmf(rawPmf, c.cost);
+  const noPromoEval = noPromo ? evaluatePmf(noPromo.pmf, spend) : m;
 
   return {
     ...c,
@@ -272,7 +300,7 @@ export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx =
     prize: m.maxPrize || c.prize,
     rtp: m.rtp,
     lossRate: m.lossRate,
-    bonus: promo ? Math.max(0, Math.round(m.maxPrize - baseEval.maxPrize)) : 0,
+    bonus: promo ? Math.max(0, Math.round(m.maxPrize - noPromoEval.maxPrize)) : 0,
     pAny: m.hitProb,
     hitProb: m.hitProb,
     profitProb: m.profitProb,

@@ -51,18 +51,30 @@ def evaluate_pmf(payout_pmf: List[dict], cost_rmb: int) -> dict:
     }
 
 
-def _pmf_from_payouts(payouts: List[int], cost_rmb: int, meta: Optional[dict] = None) -> dict:
-    counts = Counter(payouts)
-    n = len(payouts)
-    pmf = [
-        {"payout": int(p), "prob": round(cnt / n, 9), "tier": None}
-        for p, cnt in sorted(counts.items())
-    ]
+def _pmf_from_records(
+    records: List[Tuple[int, Optional[str], Tuple[Tuple[str, int], ...]]],
+    cost_rmb: int,
+    meta: Optional[dict] = None,
+) -> dict:
+    counts = Counter(records)
+    n = len(records)
+    pmf = []
+    for (p, tier, tiers_key), cnt in sorted(
+        counts.items(), key=lambda kv: (kv[0][0], kv[0][1] or "", kv[0][2])
+    ):
+        entry: dict = {"payout": int(p), "prob": round(cnt / n, 9), "tier": tier}
+        if tiers_key:
+            entry["tiers"] = dict(tiers_key)
+        pmf.append(entry)
     metrics = evaluate_pmf(pmf, cost_rmb)
     metrics["payout_pmf"] = pmf
     if meta:
         metrics.update(meta)
     return metrics
+
+
+def _pmf_from_payouts(payouts: List[int], cost_rmb: int, meta: Optional[dict] = None) -> dict:
+    return _pmf_from_records([(int(p), None, ()) for p in payouts], cost_rmb, meta=meta)
 
 
 def enumerate_guess_1d_pack(
@@ -83,10 +95,23 @@ def enumerate_guess_1d_pack(
     p2 = int(prizes.get("guess_1d_2", 12)) + int(up.get("guess_1d_2", 0))
     p3 = int(prizes.get("guess_1d_3", 230)) + int(up.get("guess_1d_3", 0))
     table = {1: p1, 2: p2, 3: p3}
+    tier_names = {1: "guess_1d_1", 2: "guess_1d_2", 3: "guess_1d_3"}
 
-    payouts = [sum(table.get(d.count(x), 0) for x in chosen) for d in ALL_DRAWS]
-    return _pmf_from_payouts(
-        payouts,
+    records: List[Tuple[int, Optional[str], Tuple[Tuple[str, int], ...]]] = []
+    for d in ALL_DRAWS:
+        pay = 0
+        tc: Dict[str, int] = {}
+        for x in chosen:
+            c = d.count(x)
+            if c > 0:
+                pay += table.get(c, 0)
+                t = tier_names[c]
+                tc[t] = tc.get(t, 0) + 1
+        single_tier = next(iter(tc)) if (k == 1 and len(tc) == 1) else None
+        records.append((pay, single_tier, tuple(sorted(tc.items()))))
+
+    return _pmf_from_records(
+        records,
         cost_rmb=k * TICKET_COST_RMB,
         meta={
             "play_id": f"guess_1d_{k}",
@@ -129,21 +154,31 @@ def enumerate_hezhi_pack(
         raise ValueError("和数列表不能为空")
     up = uplift or {}
 
+    def _sum_tier(sm: int) -> str:
+        if sm in (12, 15):
+            return "hezhi_12_15"
+        if sm in (13, 14):
+            return "hezhi_13_14"
+        return "hezhi_other"
+
     def _sum_prize(sm: int) -> int:
         base = int(hezhi_prizes.get(str(sm), 0))
         if base <= 0:
             return 0
-        if sm in (12, 15):
-            return base + int(up.get("hezhi_12_15", 0))
-        if sm in (13, 14):
-            return base + int(up.get("hezhi_13_14", 0))
-        return base + int(up.get("hezhi_other", 0))
+        return base + int(up.get(_sum_tier(sm), 0))
 
-    prize_map = {sm: _sum_prize(sm) for sm in unique_sums}
-    payouts = [prize_map.get(sum(d), 0) for d in ALL_DRAWS]
+    prize_map = {sm: (_sum_prize(sm), _sum_tier(sm)) for sm in unique_sums}
+    records: List[Tuple[int, Optional[str], Tuple[Tuple[str, int], ...]]] = []
+    for d in ALL_DRAWS:
+        s_val = sum(d)
+        if s_val in prize_map and prize_map[s_val][0] > 0:
+            records.append((prize_map[s_val][0], prize_map[s_val][1], ()))
+        else:
+            records.append((0, None, ()))
+
     cost = len(unique_sums) * TICKET_COST_RMB
-    return _pmf_from_payouts(
-        payouts,
+    return _pmf_from_records(
+        records,
         cost_rmb=cost,
         meta={
             "play_id": pack_id or f"hezhi_pack_{'_'.join(str(x) for x in unique_sums)}",
@@ -180,17 +215,25 @@ def build_coverage_tables(lottery: str, lottery_cfg: dict) -> dict:
 def _apply_promo_to_pmf(payout_pmf: List[dict], uplift: dict) -> List[dict]:
     if not uplift:
         return payout_pmf
-    buckets: Dict[Tuple[int, Optional[str]], float] = {}
+    buckets: Dict[Tuple[int, Optional[str], Tuple[Tuple[str, int], ...]], float] = {}
     for row in payout_pmf:
         tier = row.get("tier")
-        bonus = int(uplift.get(tier, 0)) if tier else 0
+        tiers_dict = row.get("tiers") or {}
+        if tiers_dict:
+            bonus = sum(int(cnt) * int(uplift.get(t, 0)) for t, cnt in tiers_dict.items())
+        else:
+            bonus = int(uplift.get(tier, 0)) if tier else 0
         payout = int(row["payout"]) + (bonus if int(row["payout"]) > 0 else 0)
-        key = (payout, tier)
+        tiers_key = tuple(sorted((str(k), int(v)) for k, v in tiers_dict.items()))
+        key = (payout, tier, tiers_key)
         buckets[key] = buckets.get(key, 0.0) + float(row["prob"])
-    return [
-        {"payout": p, "prob": round(prob, 9), "tier": tier}
-        for (p, tier), prob in sorted(buckets.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
-    ]
+    out = []
+    for (p, tier, tiers_key), prob in sorted(buckets.items(), key=lambda kv: (kv[0][0], kv[0][1] or "", kv[0][2])):
+        item: dict = {"payout": p, "prob": round(prob, 9), "tier": tier}
+        if tiers_key:
+            item["tiers"] = dict(tiers_key)
+        out.append(item)
+    return out
 
 
 def _scale_disjoint_coverage(row: dict, n_tickets: int, uplift: dict) -> dict:
