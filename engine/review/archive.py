@@ -20,6 +20,7 @@ from engine.prediction.morphology import (
 )
 from engine.review.ledger import PLAY_META, PLAY_ORDER
 from engine.sources.draw_loader import DrawRecord
+from engine.strategy.prizes import effective_prize, promo_uplift_for_draw
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
@@ -144,10 +145,67 @@ def _build_postmortem(plays: Dict[str, dict], actual: DrawRecord, settled_plays:
     }
 
 
+def _settle_structural_play(
+    sp_id: str,
+    sp_obj: dict,
+    actual: DrawRecord,
+    lottery_cfg: Optional[dict],
+    promo_cfg: Optional[dict],
+) -> dict:
+    cost = int(sp_obj.get("cost_rmb", 0))
+    tickets = int(sp_obj.get("tickets_count", 0))
+    uplift = promo_uplift_for_draw(promo_cfg, actual.issue, actual.is_promo)
+    payout = 0
+    hit_code = None
+
+    if sp_id in ("fc3d_hezhi_opt", "fc3d_hezhi_quad"):
+        sums = [int(s) for s in sp_obj.get("target_sums", [])]
+        actual_sum = combo_sum(actual.digits)
+        if actual_sum in sums:
+            hz_map = (lottery_cfg or {}).get("hezhi_prizes_rmb") or {"12": 15, "13": 14, "14": 14, "15": 15}
+            base = int(hz_map.get(str(actual_sum), 0))
+            tier_key = "hezhi_12_15" if actual_sum in (12, 15) else ("hezhi_13_14" if actual_sum in (13, 14) else "hezhi_other")
+            payout = base + int(uplift.get(tier_key, 0))
+            hit_code = f"和{actual_sum}"
+    elif sp_id in ("fc3d_guess1d_3", "fc3d_guess1d_1"):
+        digits = [int(d) for d in sp_obj.get("digits", [])]
+        prizes = (lottery_cfg or {}).get("prizes_rmb") or {}
+        table = {
+            1: int(prizes.get("guess_1d_1", 2)) + int(uplift.get("guess_1d_1", 0)),
+            2: int(prizes.get("guess_1d_2", 12)) + int(uplift.get("guess_1d_2", 0)),
+            3: int(prizes.get("guess_1d_3", 230)) + int(uplift.get("guess_1d_3", 0)),
+        }
+        matched = []
+        for x in digits:
+            cnt = actual.digits.count(x)
+            if cnt > 0:
+                payout += table.get(cnt, 0)
+                matched.append(str(x))
+        hit_code = ",".join(matched) if matched else None
+    elif sp_id == "pl3_zu6_light":
+        sorted_code = "".join(str(x) for x in sorted(actual.digits))
+        if combo_group_type(actual.digits) == "组六" and sorted_code in sp_obj.get("numbers", []):
+            payout = effective_prize("zu6", 173, actual.is_promo, actual.issue, promo_cfg)
+            hit_code = sorted_code
+
+    return {
+        "play_id": sp_id,
+        "name": sp_obj.get("name", sp_id),
+        "tickets_count": tickets,
+        "cost_rmb": cost,
+        "hit": payout > 0,
+        "hit_code": hit_code,
+        "payout_rmb": payout,
+        "net_rmb": payout - cost,
+    }
+
+
 def build_forecast_archive(
     root_dir: Path,
     lottery: str,
     draws: List[DrawRecord],
+    promo_cfg: Optional[dict] = None,
+    lottery_cfg: Optional[dict] = None,
 ) -> Dict[str, object]:
     """构建全量不可变锁盘预测记录与已开奖复盘档案（按期号倒序，不截断锁盘号码）。"""
     draws_by_issue = {d.issue: d for d in draws}
@@ -180,6 +238,7 @@ def build_forecast_archive(
 
         strategies = snap.get("strategies", {})
         raw_plays = strategies.get("plays", {}) if isinstance(strategies, dict) else {}
+        raw_structural = strategies.get("structural_plays", {}) if isinstance(strategies, dict) else {}
         actual = draws_by_issue.get(issue)
 
         play_entries: Dict[str, dict] = {}
@@ -187,12 +246,13 @@ def build_forecast_archive(
             if pid not in raw_plays:
                 continue
             pobj = raw_plays[pid]
-            label, prize_rmb, _ = PLAY_META[pid]
+            label, base_prize_rmb, _ = PLAY_META[pid]
             numbers = list(pobj.get("numbers", []))
             tickets = int(pobj.get("tickets_count", len(numbers)))
             cost = int(pobj.get("cost_rmb", tickets * 2))
 
             if actual is not None:
+                prize_rmb = effective_prize(pid, base_prize_rmb, actual.is_promo, actual.issue, promo_cfg)
                 hit_code = _check_play_hit(pid, numbers, actual)
                 hit = hit_code is not None
                 payout = prize_rmb if hit else 0
@@ -243,6 +303,25 @@ def build_forecast_archive(
             else None
         )
 
+        structural_entries: Dict[str, dict] = {}
+        if isinstance(raw_structural, dict):
+            for sp_id, sp_obj in raw_structural.items():
+                if actual is not None:
+                    structural_entries[sp_id] = _settle_structural_play(
+                        sp_id, sp_obj, actual, lottery_cfg, promo_cfg
+                    )
+                else:
+                    structural_entries[sp_id] = {
+                        "play_id": sp_id,
+                        "name": sp_obj.get("name", sp_id),
+                        "tickets_count": int(sp_obj.get("tickets_count", 0)),
+                        "cost_rmb": int(sp_obj.get("cost_rmb", 0)),
+                        "hit": None,
+                        "hit_code": None,
+                        "payout_rmb": None,
+                        "net_rmb": None,
+                    }
+
         records.append({
             "issue": issue,
             "status": status,
@@ -261,6 +340,7 @@ def build_forecast_archive(
                 else None
             ),
             "plays": play_entries,
+            "structural_plays": structural_entries,
             "postmortem": postmortem,
         })
 
