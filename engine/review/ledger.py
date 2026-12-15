@@ -15,7 +15,12 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from engine.backtest.statistics import min_detectable_hit_rate
-from engine.integrity.lock_chain import load_snapshot, verify_snapshot_integrity
+from engine.integrity.lock_chain import (
+    _issue_key,
+    list_snapshots,
+    load_snapshot,
+    verify_snapshot_integrity,
+)
 from engine.prediction.morphology import combo_group_type
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.sources.draw_loader import DrawRecord
@@ -162,19 +167,33 @@ def settle_virtual_ledger(
     params: RecommenderParams = RecommenderParams(),
     fc3d_hezhi_prizes: Optional[Dict[str, int]] = None,
     promo_cfg: Optional[dict] = None,
+    since_issue: Optional[str] = None,
+    only_since_launch: bool = True,
 ) -> Dict[str, object]:
     """对近期开奖执行真实模型五大玩法虚拟投注幂等结算（优先消费开奖前 SHA-256 锁盘快照）。
 
+    当存在真实锁盘快照且 only_since_launch=True（或显式指定 since_issue）时，
+    仅从最早上线快照期号起算虚拟账本并清理上线前的回放旧行，避免把网站上线前的模拟回放误计为实盘亏损；
+    历史开奖数据库 draws.csv 本身保持完整不动，供统计与策略竞技场使用。
     promo_cfg 为 strategy.json 的 bonus_promo：仅对 is_promo 的开奖期加奖（见 engine.strategy.prizes）。
     已结算行的奖金口径与当前口径不一致时（如事后补标了 is_promo）会自动按新口径重结算。
     """
     ledger_path = root_dir / "data" / lottery / "ledger.csv"
     existing_rows = load_ledger(root_dir, lottery)
 
-    # 仅保留符合新 Schema（含 play_id 字段且非旧假策略）的已有记录
+    launch_issue: Optional[str] = since_issue
+    if launch_issue is None and only_since_launch:
+        snaps = list_snapshots(root_dir, lottery)
+        if snaps:
+            launch_issue = str(snaps[0].get("target_issue"))
+    launch_key = _issue_key(launch_issue) if launch_issue is not None else None
+
+    # 仅保留符合新 Schema（含 play_id 字段、非旧假策略、且不早于上线起算期）的已有记录
     valid_existing: List[dict] = [
         r for r in existing_rows
-        if r.get("play_id") in PLAY_META and not str(r.get("strategy_id", "")).startswith("shadow_")
+        if r.get("play_id") in PLAY_META
+        and not str(r.get("strategy_id", "")).startswith("shadow_")
+        and (launch_key is None or _issue_key(r.get("issue", "")) >= launch_key)
     ]
     row_by_key: Dict[tuple, dict] = {
         (r["issue"], r["play_id"]): r for r in valid_existing
@@ -192,6 +211,8 @@ def settle_virtual_ledger(
 
     for idx in range(start_idx, len(draws)):
         actual = draws[idx]
+        if launch_key is not None and _issue_key(actual.issue) < launch_key:
+            continue
         history = draws[:idx]
 
         # 1. 优先检查是否存在该期开奖前 SHA-256 锁盘快照
@@ -294,15 +315,25 @@ def _forward_block(pid: str, rows: List[dict]) -> dict:
     历史回放用的是已知历史后的参数，不是真正的样本外；前向记录才是证据，也是样本最少的部分，
     必须单独、优先展示，并说明它能检出多大的差异。
     """
-    fwd = [r for r in rows if r.get("source_mode") == "locked_snapshot"]
+    fwd = sorted(
+        [r for r in rows if r.get("source_mode") == "locked_snapshot"],
+        key=lambda x: _issue_key(x.get("issue", "")),
+    )
     n = len(fwd)
     cost = sum(int(r["cost_rmb"]) for r in fwd)
     payout = sum(int(r["payout_rmb"]) for r in fwd)
     hits = sum(int(r["hit"]) for r in fwd)
+    exp_rand_net = round(sum(float(r.get("expected_random_net_rmb", 0.0) or 0.0) for r in fwd), 2)
+    exp_rand_roi = round(exp_rand_net / cost, 4) if cost > 0 else 0.0
     coverage = PLAY_META[pid][2]
     probs = [int(r.get("tickets_count") or 0) * coverage / 1000.0 for r in fwd]
     p0 = sum(probs) / n if n else 0.0
     mde = min_detectable_hit_rate(n, p0, alpha=0.05, power=0.8) if n else None
+    consec_miss = 0
+    for r in reversed(fwd):
+        if int(r["hit"]) == 1:
+            break
+        consec_miss += 1
     return {
         "issues_count": n,
         "hits": hits,
@@ -310,6 +341,11 @@ def _forward_block(pid: str, rows: List[dict]) -> dict:
         "total_payout_rmb": payout,
         "net_rmb": payout - cost,
         "roi": round((payout - cost) / cost, 4) if cost > 0 else 0.0,
+        "expected_random_net_rmb": exp_rand_net,
+        "expected_random_roi": exp_rand_roi,
+        "consecutive_misses": consec_miss,
+        "launch_issue": fwd[0].get("issue") if fwd else None,
+        "launch_date": fwd[0].get("draw_date") if fwd else None,
         "theoretical_hit_prob": round(p0, 6),
         "min_detectable_hit_rate": mde["min_detectable_hit_rate"] if mde else None,
         "min_detectable_ratio": mde["min_detectable_ratio"] if mde else None,
@@ -367,8 +403,13 @@ def compute_monthly_budget_metrics(
     ledger_rows: List[dict],
     reference_date_str: Optional[str] = None,
     primary_play_id: str = "zu6",
+    locked_only: bool = True,
 ) -> Dict[str, object]:
-    """按自然月与单一主力参考玩法（默认组六 10注/20元）计算真实当月亏损与当前连黑期数。"""
+    """按自然月与单一主力参考玩法（默认组六 10注/20元）计算真实当月亏损与当前连黑期数。
+
+    默认 locked_only=True，仅计入网站上线后的真实开奖前锁盘（locked_snapshot），
+    绝不把上线前的历史模拟回放误计为实盘累计亏损或触发熔断停手。
+    """
     if not ledger_rows:
         return {
             "target_month": (reference_date_str or "")[:7] or "-",
@@ -379,12 +420,19 @@ def compute_monthly_budget_metrics(
             "consecutive_misses": 0,
             "locked_rows_count": 0,
             "tampered_rows_count": 0,
+            "launch_issue": None,
+            "launch_date": None,
+            "accounting_scope": "locked_snapshot_only" if locked_only else "all_rows",
         }
 
-    target_month = (reference_date_str or ledger_rows[-1].get("draw_date", ""))[:7]
+    target_month = (reference_date_str or ledger_rows[-1].get("draw_date", ""))[:7] or "-"
     play_rows = sorted(
-        [r for r in ledger_rows if r.get("play_id") == primary_play_id],
-        key=lambda x: str(x.get("issue", "")),
+        [
+            r for r in ledger_rows
+            if r.get("play_id") == primary_play_id
+            and (not locked_only or r.get("source_mode") == "locked_snapshot")
+        ],
+        key=lambda x: _issue_key(x.get("issue", "")),
     )
 
     month_rows = [r for r in play_rows if str(r.get("draw_date", "")).startswith(target_month)]
@@ -410,4 +458,7 @@ def compute_monthly_budget_metrics(
         "consecutive_misses": consecutive_misses,
         "locked_rows_count": locked_rows_count,
         "tampered_rows_count": tampered_rows_count,
+        "launch_issue": play_rows[0].get("issue") if play_rows else None,
+        "launch_date": play_rows[0].get("draw_date") if play_rows else None,
+        "accounting_scope": "locked_snapshot_only" if locked_only else "all_rows",
     }

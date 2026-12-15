@@ -11,6 +11,8 @@
 - `rule_text`：规则由 docs/RULES_REFERENCE.md 的文字描述解释而来，存在解释空间（如通选的"任两位"、
   拖拉机的方向、包选的单注成本）。解释以"返奖率与官方整体 53% 量级自洽"为旁证，上线前应对照官方规则确认。
 """
+import math
+from collections import Counter
 from itertools import product
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -29,28 +31,71 @@ def _count_same_positions(a: Draw, b: Draw) -> int:
     return sum(1 for x, y in zip(a, b) if x == y)
 
 
+def exact_distribution(
+    prize_fn: Callable[[Draw], int],
+    cost: int = TICKET_COST_RMB,
+    tier_fn: Optional[Callable[[Draw], Optional[str]]] = None,
+) -> dict:
+    """对 1000 个开奖号码逐一枚举，计算精确离散奖金分布 PMF 与各项统计指标。"""
+    counts: Counter = Counter()
+    for d in ALL_DRAWS:
+        prize = int(prize_fn(d))
+        tier = tier_fn(d) if (prize > 0 and tier_fn is not None) else None
+        counts[(prize, tier)] += 1
+
+    n = len(ALL_DRAWS)
+    payout_pmf = [
+        {"payout": p, "prob": round(cnt / n, 9), "tier": tier}
+        for (p, tier), cnt in sorted(counts.items(), key=lambda kv: (kv[0][0], kv[0][1] or ""))
+    ]
+    hit_prob = sum(cnt for (p, _), cnt in counts.items() if p > 0) / n
+    profit_prob = sum(cnt for (p, _), cnt in counts.items() if p > cost) / n
+    exp_payout = sum(p * cnt for (p, _), cnt in counts.items()) / n
+    exp_sq = sum((p * p) * cnt for (p, _), cnt in counts.items()) / n
+    exact_sigma = math.sqrt(max(0.0, exp_sq - exp_payout * exp_payout))
+    rtp = (exp_payout / cost) if cost > 0 else 0.0
+    return {
+        "payout_pmf": payout_pmf,
+        "hit_prob": round(hit_prob, 6),
+        "profit_prob": round(profit_prob, 6),
+        "expected_payout_rmb": round(exp_payout, 4),
+        "rtp": round(rtp, 4),
+        "exact_sigma_rmb": round(exact_sigma, 4),
+    }
+
+
 def _expected(prize_fn: Callable[[Draw], int]) -> Tuple[float, float]:
     """返回 (任意奖项的中奖概率, 每注期望奖金)。"""
-    hit = 0
-    total = 0
-    for d in ALL_DRAWS:
-        prize = prize_fn(d)
-        if prize > 0:
-            hit += 1
-            total += prize
-    return hit / 1000.0, total / 1000.0
+    dist = exact_distribution(prize_fn)
+    return dist["hit_prob"], dist["expected_payout_rmb"]
 
 
-def _entry(play_id: str, name: str, prize_fn: Callable[[Draw], int], basis: str, note: str = "",
-           cost: int = TICKET_COST_RMB) -> dict:
-    hit_prob, exp_payout = _expected(prize_fn)
+def _entry(
+    play_id: str,
+    name: str,
+    prize_fn: Callable[[Draw], int],
+    basis: str,
+    note: str = "",
+    cost: int = TICKET_COST_RMB,
+    play_type: Optional[str] = None,
+    max_distinct_bets: int = 1,
+    overlap_mode: str = "disjoint",
+    tier_fn: Optional[Callable[[Draw], Optional[str]]] = None,
+) -> dict:
+    dist = exact_distribution(prize_fn, cost=cost, tier_fn=tier_fn)
     return {
         "play_id": play_id,
         "name": name,
         "cost_rmb": cost,
-        "hit_prob": round(hit_prob, 6),
-        "expected_payout_rmb": round(exp_payout, 4),
-        "rtp": round(exp_payout / cost, 4),
+        "hit_prob": dist["hit_prob"],
+        "profit_prob": dist["profit_prob"],
+        "expected_payout_rmb": dist["expected_payout_rmb"],
+        "rtp": dist["rtp"],
+        "exact_sigma_rmb": dist["exact_sigma_rmb"],
+        "payout_pmf": dist["payout_pmf"],
+        "play_type": play_type or play_id,
+        "max_distinct_bets": max_distinct_bets,
+        "overlap_mode": overlap_mode,
         "basis": basis,
         "verified": basis == "config",
         "note": note,
@@ -70,9 +115,24 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
     ticket_z6 = (1, 2, 3)
 
     plays: List[dict] = [
-        _entry("zhixuan", "直选", lambda d: zx if d == ticket_zx else 0, "config"),
-        _entry("zu3", "组选三", lambda d: z3 if s(d) == s(ticket_z3) else 0, "config"),
-        _entry("zu6", "组选六", lambda d: z6 if s(d) == s(ticket_z6) else 0, "config"),
+        _entry(
+            "zhixuan", "直选", lambda d: zx if d == ticket_zx else 0, "config",
+            note=f"三位数字及位置全对中 {zx} 元（每注 2 元）",
+            play_type="zhixuan", max_distinct_bets=1000, overlap_mode="disjoint",
+            tier_fn=lambda d: "zhixuan",
+        ),
+        _entry(
+            "zu3", "组选三", lambda d: z3 if s(d) == s(ticket_z3) else 0, "config",
+            note=f"含一对重复数字且顺序不限中 {z3} 元",
+            play_type="zu3", max_distinct_bets=90, overlap_mode="disjoint",
+            tier_fn=lambda d: "zu3",
+        ),
+        _entry(
+            "zu6", "组选六", lambda d: z6 if s(d) == s(ticket_z6) else 0, "config",
+            note=f"三位数字各不相同且顺序不限中 {z6} 元",
+            play_type="zu6", max_distinct_bets=120, overlap_mode="disjoint",
+            tier_fn=lambda d: "zu6",
+        ),
     ]
 
     hezhi_rows: List[dict] = []
@@ -84,12 +144,17 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
             prize = int(hz.get(str(lo), 0))
             if prize <= 0:
                 continue
+            hz_type = "hezhi_12_15" if lo == 12 else ("hezhi_13_14" if lo == 13 else "hezhi_other")
             e = _entry(
                 f"hezhi_{lo}",
                 f"和数 {lo}/{hi}",
                 lambda d, lo=lo, prize=prize: prize if sum(d) == lo else 0,
                 "config",
                 note=f"和数 {lo} 与 {hi} 对称，返奖率相同",
+                play_type=hz_type,
+                max_distinct_bets=2,
+                overlap_mode="disjoint",
+                tier_fn=lambda d, hz_type=hz_type: hz_type,
             )
             e["sum_pair"] = [lo, hi]
             e["combos_per_sum"] = sum(1 for d in ALL_DRAWS if sum(d) == lo)
@@ -102,46 +167,58 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
         d1 = (5, 6, 7)
         plays += [
             _entry("1d", "1D（猜一位）", lambda d: int(prizes.get("1d", 10)) if d[0] == 5 else 0, "rule_text",
-                   "选一个号码对应百位"),
+                   "选一个号码对应百位", play_type="1d", max_distinct_bets=10, overlap_mode="disjoint"),
             _entry("guess_1d", "猜1D",
                    lambda d: {1: int(prizes.get("guess_1d_1", 2)), 2: int(prizes.get("guess_1d_2", 12)),
                               3: int(prizes.get("guess_1d_3", 230))}.get(d.count(5), 0), "rule_text",
-                   "号码在开奖号中出现 1/2/3 次分别中 2/12/230 元"),
+                   "号码在开奖号中出现 1/2/3 次分别中 2/12/230 元",
+                   play_type="guess_1d", max_distinct_bets=10, overlap_mode="overlapping",
+                   tier_fn=lambda d: {1: "guess_1d_1", 2: "guess_1d_2", 3: "guess_1d_3"}.get(d.count(5))),
             _entry("2d", "2D（猜两位）",
                    lambda d: int(prizes.get("2d", 104)) if (d[0], d[1]) == (5, 6) else 0, "rule_text",
-                   "两个号码对应百十位"),
+                   "两个号码对应百十位", play_type="2d", max_distinct_bets=100, overlap_mode="disjoint"),
             _entry("guess_2d_same", "猜2D·同号",
                    lambda d: int(prizes.get("guess_2d_same", 37)) if d.count(5) >= 2 else 0, "rule_text",
-                   "同一数字在开奖号中至少出现两次"),
+                   "同一数字在开奖号中至少出现两次",
+                   play_type="guess_2d_same", max_distinct_bets=10, overlap_mode="overlapping"),
             _entry("guess_2d_diff", "猜2D·不同号",
                    lambda d: int(prizes.get("guess_2d_diff", 19)) if 5 in d and 6 in d else 0, "rule_text",
-                   "两个不同数字都在开奖号中出现"),
+                   "两个不同数字都在开奖号中出现",
+                   play_type="guess_2d_diff", max_distinct_bets=45, overlap_mode="overlapping"),
             _entry("tongxuan", "通选",
                    lambda d: {3: int(prizes.get("tongxuan1", 470)), 2: int(prizes.get("tongxuan2", 21))}.get(
                        _count_same_positions(d, d1), 0),
                    "rule_text",
                    "全按位对 470；恰好任意两位按位对 21。若改按“首两位或末两位”解释，返奖率仅约 42%，"
-                   "与官方整体 53% 量级不自洽，故采用前者；需对照官方规则确认"),
+                   "与官方整体 53% 量级不自洽，故采用前者；需对照官方规则确认",
+                   play_type="tongxuan", max_distinct_bets=1000, overlap_mode="overlapping"),
             _entry("guess_size", "猜大小（猜大）",
                    lambda d: int(prizes.get("guess_size", 6)) if sum(d) >= 19 else 0, "rule_text",
-                   "和值 19–27 为大，0–8 为小"),
+                   "和值 19–27 为大，0–8 为小",
+                   play_type="guess_size", max_distinct_bets=2, overlap_mode="disjoint"),
             _entry("guess_parity", "猜奇偶（猜全奇）",
-                   lambda d: int(prizes.get("guess_parity", 8)) if all(x % 2 == 1 for x in d) else 0, "rule_text"),
+                   lambda d: int(prizes.get("guess_parity", 8)) if all(x % 2 == 1 for x in d) else 0, "rule_text",
+                   "三位全为奇数（13579）或全为偶数（02468）即中 8 元",
+                   play_type="guess_parity", max_distinct_bets=2, overlap_mode="disjoint"),
             _entry("guess_triple", "猜三同（豹子）",
                    lambda d: int(prizes.get("guess_triple", 104)) if d[0] == d[1] == d[2] else 0, "rule_text",
                    "开出任一豹子（10 注）即中。若理解为只押某一个豹子号（概率 0.1%），返奖率仅约 5%，"
-                   "与官方整体 53% 量级严重不自洽，故采用前者；需对照官方规则确认"),
+                   "与官方整体 53% 量级严重不自洽，故采用前者；需对照官方规则确认",
+                   play_type="guess_triple", max_distinct_bets=1, overlap_mode="single_event"),
             _entry("tractor", "拖拉机",
                    lambda d: int(prizes.get("tractor", 65)) if d in _TRACTOR else 0, "rule_text",
-                   "按位严格递增或递减的连续三数共 16 注（890/098/901/109 除外）"),
+                   "按位严格递增或递减的连续三数共 16 注（890/098/901/109 除外）",
+                   play_type="tractor", max_distinct_bets=1, overlap_mode="single_event"),
             _entry("baoxuan3", "包选3",
                    lambda d: (int(prizes.get("baoxuan3_full", 693)) if d == (1, 1, 2)
                               else int(prizes.get("baoxuan3_group", 173)) if s(d) == s((1, 1, 2)) else 0),
-                   "rule_text", "单注成本按 2 元假设（规则文档未给出）；全中指与投注号码位置也一致"),
+                   "rule_text", "单注成本按 2 元假设（规则文档未给出）；全中指与投注号码位置也一致",
+                   play_type="baoxuan3", max_distinct_bets=90, overlap_mode="overlapping"),
             _entry("baoxuan6", "包选6",
                    lambda d: (int(prizes.get("baoxuan6_full", 606)) if d == (1, 2, 3)
                               else int(prizes.get("baoxuan6_group", 86)) if s(d) == s((1, 2, 3)) else 0),
-                   "rule_text", "单注成本按 2 元假设（规则文档未给出）；全中指与投注号码位置也一致"),
+                   "rule_text", "单注成本按 2 元假设（规则文档未给出）；全中指与投注号码位置也一致",
+                   play_type="baoxuan6", max_distinct_bets=120, overlap_mode="overlapping"),
         ]
 
     plays.sort(key=lambda r: (-r["rtp"], r["play_id"]))

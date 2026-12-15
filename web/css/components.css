@@ -1,0 +1,121 @@
+/* ---------- 卡片 ---------- */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--gap);
+  margin-bottom: var(--gap);
+}
+.card--inset { background: var(--card-2); margin-bottom: 0; padding: 12px; }
+.card--inset h2 { font-size: 14px; margin-bottom: 6px; }
+.card--flush { margin-bottom: 0; }
+.card--accent { border-color: rgba(79, 140, 255, 0.45); }
+
+.card h2 {
+  margin-bottom: 10px;
+  font-size: 16px;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+}
+.h2-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+/* ---------- 按钮 / 标签页 ---------- */
+.btn {
+  padding: 8px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+  background: var(--card-2); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+}
+.btn:hover { border-color: var(--accent); }
+.btn.active, .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.sm { padding: 5px 10px; font-size: 12px; }
+
+.tab-btn {
+  padding: 7px 14px; border-radius: var(--radius-md); border: 1px solid var(--border);
+  background: var(--card); color: var(--muted); cursor: pointer; font: inherit; font-size: 13px; font-weight: 600;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn[aria-selected="true"] { background: var(--card-2); color: var(--text); border-color: var(--accent); }
+
+/* ---------- 标签 ---------- */
+.tag {
+  font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; white-space: nowrap;
+  background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+}
+.tag.LOW, .tag.OK { color: var(--good-text); border-color: rgba(34, 197, 94, 0.4); }
+.tag.MEDIUM { color: #93c5fd; border-color: var(--info-line); }
+.tag.HIGH, .tag.REJECTED_NO_EDGE, .tag.HIGH_RISK_REJECTED, .tag.CIRCUIT_BREAKER_TRIGGERED {
+  color: var(--bad-text); border-color: rgba(239, 68, 68, 0.5);
+}
+.tag.ACCUMULATING, .tag.WARN { color: var(--warn-text); border-color: rgba(245, 158, 11, 0.5); }
+.tag.BLOCKED_NO_DATA_SOURCE { color: #cbd5e1; border-color: rgba(148, 163, 184, 0.6); }
+
+/* ---------- 横幅 / 提示条 ---------- */
+.banner {
+  background: var(--warn-bg); border: 1px solid var(--warn-line);
+  color: var(--warn-text); padding: 10px 14px; border-radius: var(--radius-md); font-size: 13px; margin-bottom: 14px;
+}
+.banner--info { background: var(--info-bg); border-color: var(--info-line); color: var(--text); margin-bottom: 12px; }
+
+.guard-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 12px 16px; border-radius: 10px; margin-bottom: var(--gap); font-size: 13px;
+  background: var(--good-bg); border: 1px solid var(--good-line);
+}
+.guard-bar.blocked { background: var(--bad-bg); border-color: var(--bad-line); }
+.guard-bar--inline { margin-bottom: 10px; }
+
+.callout {
+  border-left: 3px solid var(--accent); background: var(--card-2);
+  padding: 10px 14px; border-radius: var(--radius-md); margin: 8px 0 12px; font-size: 13px;
+}
+.callout.warn { border-left-color: var(--warn); }
+
+/* ---------- KPI / 号码芯片 ---------- */
+.kpi-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 10px; }
+.kpi { background: var(--card-2); padding: 10px 14px; border-radius: var(--radius-md); flex: 1; min-width: 120px; }
+.kpi .label { font-size: 12px; color: var(--muted); }
+.kpi .val { font-size: 17px; font-weight: 700; margin-top: 2px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.chips--tight { margin: 4px 0 0; }
+.chip {
+  background: var(--card-2); border: 1px solid var(--border); color: var(--info-text);
+  padding: 3px 9px; border-radius: var(--radius-sm); font-family: var(--font-mono); font-size: 13px; font-weight: 600;
+}
+.chip.hit { background: rgba(34, 197, 94, 0.18); border-color: rgba(34, 197, 94, 0.6); color: var(--good-text); }
+
+/* ---------- 表格容器 / 热力格 ---------- */
+.table-wrap { overflow-x: auto; }
+.heat-cell { display: inline-block; padding: 2px 7px; border-radius: 5px; font-family: var(--font-mono); font-size: 12px; }
+.heat-hot { background: rgba(79, 140, 255, 0.22); color: var(--info-text); }
+.heat-cold { background: rgba(239, 68, 68, 0.22); color: var(--bad-text); }
+
+/* ---------- 图表 ---------- */
+.chart-box {
+  background: var(--card-2); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px; margin-bottom: 12px; overflow-x: auto;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 999px; display: inline-block; background: var(--dot, var(--muted)); }
+.dot--band { --dot: #94a3b8; opacity: 0.35; }
+.chart-svg { width: 100%; height: auto; max-height: 220px; display: block; }
+.chart-svg text { fill: var(--muted); font-size: 11px; }
+.chart-svg .zero-line { stroke: #3b4d82; stroke-width: 1; stroke-dasharray: 3 3; }
+
+/* ---------- 筛选表单 ---------- */
+.controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+label.ctrl { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 4px; }
+.check-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; margin: 8px 0 12px; font-size: 13px; color: var(--muted); }
+.check-row label, .inline-check { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.inline-check { font-size: 12px; color: var(--muted); font-weight: 400; }
+
+/* 折叠说明卡 */
+details.science > summary { cursor: pointer; font-weight: 600; list-style-position: inside; }
+details.science[open] > summary { margin-bottom: 8px; }
+.neg { color: var(--bad-text); }
+.pos { color: var(--good-text); }
+.tag.NORMAL { color: var(--good-text); border-color: rgba(34, 197, 94, 0.4); }
+.tag.DOWNSHIFT { color: var(--warn-text); border-color: rgba(245, 158, 11, 0.5); }
+.tag.PAUSE { color: var(--bad-text); border-color: rgba(239, 68, 68, 0.5); }
+.tag.PROMO_BOOST, .tag.PARETO { color: #93c5fd; border-color: var(--info-line); }
+#tab-backtest table th:first-child,
+#tab-backtest table td:first-child { min-width: 150px; }

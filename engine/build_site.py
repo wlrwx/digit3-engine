@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict
 
+from engine.backtest.arena import run_strategy_arena
 from engine.backtest.experiments import run_all_experiments
 from engine.backtest.statistics import run_randomness_baseline
 from engine.backtest.walk_forward import run_walk_forward_backtest
@@ -27,7 +28,15 @@ from engine.sources.draw_loader import (
     load_lottery_configs,
     predict_next_issue,
 )
-from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
+from engine.strategy.budget_guard import (
+    DEFAULT_ACTIVE_RISK,
+    check_budget_guard,
+    load_strategy_config,
+)
+from engine.strategy.exact_portfolio import (
+    build_portfolio_optimizer,
+    compute_promo_thresholds,
+)
 from engine.strategy.play_templates import compute_variance_profiles, list_all_templates
 from engine.strategy.rtp_table import build_rtp_table
 
@@ -132,24 +141,6 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             promo_cfg=promo_cfg,
         )
 
-    # 将下期五大玩法具体推荐号纳入 SHA-256 锁盘快照
-    snapshot = lock_decision_snapshot(
-        root_dir,
-        lottery,
-        next_issue,
-        {
-            "radars": radars,
-            "plays": {
-                pid: {
-                    "numbers": pobj["numbers"],
-                    "tickets_count": pobj["tickets_count"],
-                    "cost_rmb": pobj["cost_rmb"],
-                }
-                for pid, pobj in next_forecast["plays"].items()
-            },
-        },
-    )
-
     ledger_rows = load_ledger(root_dir, lottery)
     ledger_by_play = summarize_ledger_by_play(ledger_rows)
     primary_play_summary = ledger_by_play["zu6"]
@@ -171,6 +162,35 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         strategy_cfg=strategy_cfg,
         target_month=str(budget_metrics["target_month"]),
         reference_strategy=str(budget_metrics["reference_strategy"]),
+        active_risk_cfg=strategy_cfg.get("active_risk"),
+        promo_active=bool(promo_cfg.get("enabled")),
+    )
+
+    # 将下期五大玩法及结构性优势方案纳入 SHA-256 锁盘快照（不改写已有快照）
+    snapshot = lock_decision_snapshot(
+        root_dir,
+        lottery,
+        next_issue,
+        {
+            "radars": radars,
+            "plays": {
+                pid: {
+                    "numbers": pobj["numbers"],
+                    "tickets_count": pobj["tickets_count"],
+                    "cost_rmb": pobj["cost_rmb"],
+                }
+                for pid, pobj in next_forecast["plays"].items()
+            },
+            "structural_plays": {
+                sp_id: {
+                    k: sp_obj[k]
+                    for k in ("name", "numbers", "target_sums", "digits", "tickets_count", "cost_rmb")
+                    if k in sp_obj
+                }
+                for sp_id, sp_obj in (next_forecast.get("structural_plays") or {}).items()
+            },
+            "action_plan": budget_check["action_plan"],
+        },
     )
 
     recent_draws_enriched = []
@@ -201,6 +221,28 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         source_type_counts[key] = source_type_counts.get(key, 0) + 1
     all_snapshots = list_snapshots(root_dir, lottery)
 
+    demo_uplift = promo_cfg.get("demo_uplift_rmb") or {
+        "zhixuan": 100,
+        "zu3": 40,
+        "zu6": 20,
+        "hezhi_12_15": 3,
+        "hezhi_13_14": 2,
+    }
+    portfolio_opt = build_portfolio_optimizer(
+        lottery,
+        cfg,
+        budget_cap_rmb=int(params.budget_cap_rmb),
+        demo_uplift=demo_uplift,
+    )
+    promo_thresholds = compute_promo_thresholds(lottery, cfg, demo_uplift=demo_uplift)
+    strategy_arena = run_strategy_arena(
+        lottery,
+        draws,
+        cfg,
+        strategy_cfg=strategy_cfg,
+        windows=(30, 100, 300),
+    )
+
     return {
         "config": cfg,
         "coverage": COVERAGE_CHECKLIST,
@@ -216,7 +258,10 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "radars": radars,
         "next_forecast": next_forecast,
         "walk_forward_windows": wf_windows,
+        "strategy_arena": strategy_arena,
         "rtp_table": build_rtp_table(lottery, cfg),
+        "portfolio_optimizer": portfolio_opt,
+        "promo_thresholds": promo_thresholds,
         "play_templates": list_all_templates(
             promo_uplift_zhixuan=int(uplift.get("zhixuan", 0)),
             promo_uplift_zu3=int(uplift.get("zu3", 0)),
@@ -231,11 +276,16 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
         "locked_snapshots_count": len(all_snapshots),
-        "forecast_archive": build_forecast_archive(root_dir, lottery, draws),
+        "forecast_archive": build_forecast_archive(
+            root_dir, lottery, draws, promo_cfg=promo_cfg, lottery_cfg=cfg
+        ),
         "virtual_ledger": {
             "default_play": "zu6",
             "total_rows": len(ledger_rows),
             "locked_rows_count": int(budget_metrics["locked_rows_count"]),
+            "launch_issue": budget_metrics.get("launch_issue"),
+            "launch_date": budget_metrics.get("launch_date"),
+            "accounting_scope": budget_metrics.get("accounting_scope"),
             "by_play": ledger_by_play,
         },
         "shadow_summary": {
@@ -248,16 +298,38 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "recent_ledger": primary_play_summary["recent_rows"],
         },
         "recent_draws": recent_draws_enriched,
+        # 全部历史开奖号（旧→新），供前端做"筛选条件 vs 随机"的命中对照
+        "history_codes": [d.code_str for d in draws],
     }
 
 
 def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
+    strategy_cfg = load_strategy_config(root_dir)
+    promo_cfg = strategy_cfg.get("bonus_promo") or {}
+    active_risk = {**DEFAULT_ACTIVE_RISK, **(strategy_cfg.get("active_risk") or {})}
+    demo_uplift = promo_cfg.get("demo_uplift_rmb") or {
+        "zhixuan": 100,
+        "zu3": 40,
+        "zu6": 20,
+        "hezhi_12_15": 3,
+        "hezhi_13_14": 2,
+    }
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.7.0",
+        "version": "0.8.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
+        "strategy_config": {
+            "single_issue_budget_cap_rmb": int(strategy_cfg.get("single_issue_budget_cap_rmb", 20)),
+            "monthly_stop_loss_rmb": int(strategy_cfg.get("monthly_stop_loss_rmb", 200)),
+            "max_consecutive_miss_circuit_breaker": int(
+                strategy_cfg.get("max_consecutive_miss_circuit_breaker", 8)
+            ),
+            "allow_martingale": bool(strategy_cfg.get("allow_martingale", False)),
+            "active_risk": active_risk,
+            "demo_promo_uplift": demo_uplift,
+        },
         "lotteries": {
             "pl3": build_lottery_bundle(root_dir, "pl3"),
             "fc3d": build_lottery_bundle(root_dir, "fc3d"),
