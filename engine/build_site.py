@@ -248,6 +248,8 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "recent_ledger": primary_play_summary["recent_rows"],
         },
         "recent_draws": recent_draws_enriched,
+        # 全部历史开奖号（旧→新），供前端做"筛选条件 vs 随机"的命中对照
+        "history_codes": [d.code_str for d in draws],
     }
 
 

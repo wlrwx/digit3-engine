@@ -33,8 +33,8 @@ digit3-engine/
 │   ├── review/             # ledger.py（真实锁盘结算 + 固定基线对照 + 月度风控统计）
 │   ├── main.py / selfcheck.py / build_site.py
 ├── scripts/                # sync_draws.py（排3 / 福彩3D 历史补采与每日双源同步）
-├── tests/                  # test_engine.py（Python标准库unittest回归测试）
-├── web/                    # index.html（4标签静态工作台）+ data/latest.json
+├── tests/                  # test_engine.py 等（Python unittest）+ web/*.test.mjs（Node 内置 test runner：筛选、模拟、候选排序）
+├── web/                    # index.html（6标签静态工作台，ES 模块）+ css/ + js/（render/ 各页渲染、filter.js 纯函数筛选、chart.js SVG 曲线）+ data/latest.json
 ├── pyproject.toml / requirements.txt / LICENSE / .gitignore
 ```
 
@@ -52,6 +52,9 @@ python3 -m engine.main --lottery all
 
 # 4. 运行隔离性、预算锁、账本口径与锁盘哈希完整性自检
 python3 -m engine.selfcheck --fail-on-critical
+
+# 4b. 前端筛选逻辑单测（Node 18+，零依赖）
+node --test tests/web/filter.test.mjs tests/web/stats_sim.test.mjs
 
 # 5. 本地预览静态页面（latest.json 为构建产物，不入库，必须先执行第 3 步）
 python3 -m http.server 8080 --directory web
