@@ -2,8 +2,16 @@ import unittest
 from pathlib import Path
 
 from engine.sources.draw_loader import load_lottery_configs
+from engine.strategy.exact_portfolio import (
+    build_coverage_tables,
+    build_portfolio_optimizer,
+    compute_promo_thresholds,
+    enumerate_guess_1d_pack,
+    enumerate_hezhi_pack,
+    evaluate_pmf,
+)
 from engine.strategy.play_templates import compute_variance_profiles, evaluate_play_template
-from engine.strategy.rtp_table import build_rtp_table
+from engine.strategy.rtp_table import ALL_DRAWS, build_rtp_table
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 CFG = load_lottery_configs(ROOT_DIR)
@@ -40,6 +48,69 @@ class TestExactRtpAndTemplates(unittest.TestCase):
         ids = {p["profile_id"] for p in compute_variance_profiles("fc3d", budget_cap_rmb=20)}
         self.assertIn("fc3d_hezhi_12_15", ids)
         self.assertIn("fc3d_guess1d_3", ids)
+
+    def test_guess_1d_subset_symmetry_and_coverage_table(self) -> None:
+        prizes = CFG["fc3d"]["prizes_rmb"]
+        p_a = enumerate_guess_1d_pack(3, prizes, digits=(0, 1, 2))
+        p_b = enumerate_guess_1d_pack(3, prizes, digits=(2, 5, 9))
+        self.assertEqual(p_a["payout_pmf"], p_b["payout_pmf"])
+        self.assertAlmostEqual(p_a["hit_prob"], 0.657, places=4)
+        self.assertAlmostEqual(p_a["rtp"], 0.5200, places=4)
+
+        tables = build_coverage_tables("fc3d", CFG["fc3d"])
+        g1d = tables["guess_1d"]
+        self.assertEqual(len(g1d), 10)
+        self.assertAlmostEqual(g1d["5"]["hit_prob"], 0.875, places=4)
+        self.assertAlmostEqual(g1d["10"]["hit_prob"], 1.0, places=6)
+        for row in g1d.values():
+            self.assertAlmostEqual(row["rtp"], 0.5200, places=4)
+            self.assertAlmostEqual(sum(x["prob"] for x in row["payout_pmf"]), 1.0, places=9)
+        self.assertEqual(build_coverage_tables("pl3", CFG["pl3"]), {})
+
+    def test_hezhi_corridor_packs_exact_metrics(self) -> None:
+        hp = CFG["fc3d"]["hezhi_prizes_rmb"]
+        p2 = enumerate_hezhi_pack((12, 15), hp)
+        self.assertEqual(p2["cost_rmb"], 4)
+        self.assertAlmostEqual(p2["hit_prob"], 0.146, places=4)
+        self.assertAlmostEqual(p2["profit_prob"], 0.146, places=4)
+        self.assertAlmostEqual(p2["rtp"], 0.5475, places=4)
+
+        p4 = enumerate_hezhi_pack((12, 13, 14, 15), hp)
+        self.assertEqual(p4["cost_rmb"], 8)
+        self.assertAlmostEqual(p4["hit_prob"], 0.296, places=4)
+        self.assertAlmostEqual(p4["rtp"], 4290 / 8000, places=3)
+
+        # evaluate_pmf sanity check
+        m = evaluate_pmf(p2["payout_pmf"], 4)
+        self.assertAlmostEqual(m["loss_rate"], 0.4525, places=4)
+
+    def test_pareto_frontier_non_dominance_and_archetypes(self) -> None:
+        opt = build_portfolio_optimizer("fc3d", CFG["fc3d"], budget_cap_rmb=20)
+        cands = opt["candidates"]
+        pareto = [c for c in cands if c["is_pareto"]]
+        self.assertGreaterEqual(len(pareto), 3)
+        for a in pareto:
+            for b in cands:
+                dominates = (
+                    b["loss_rate"] <= a["loss_rate"]
+                    and b["hit_prob"] >= a["hit_prob"]
+                    and b["exact_sigma_rmb"] <= a["exact_sigma_rmb"]
+                    and (
+                        b["loss_rate"] < a["loss_rate"]
+                        or b["hit_prob"] > a["hit_prob"]
+                        or b["exact_sigma_rmb"] < a["exact_sigma_rmb"]
+                    )
+                )
+                self.assertFalse(dominates, f"{b['id']} dominates {a['id']}")
+        self.assertAlmostEqual(opt["recommended"]["min_loss"]["rtp"], 0.5475, places=4)
+        self.assertGreaterEqual(opt["recommended"]["max_hit"]["hit_prob"], 0.875)
+
+    def test_promo_thresholds_breakeven_roundtrip_and_none_fallback(self) -> None:
+        rows = compute_promo_thresholds("fc3d", CFG["fc3d"], None)
+        self.assertGreaterEqual(len(rows), 5)
+        for r in rows:
+            roundtrip = (r["base_expected_payout_rmb"] + r["hit_prob"] * r["uplift_for_rtp_100"]) / r["cost_rmb"]
+            self.assertAlmostEqual(roundtrip, 1.0, places=3)
 
 
 if __name__ == "__main__":
