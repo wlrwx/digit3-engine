@@ -49,6 +49,18 @@ function recordCard(rec) {
       </div>`;
   });
 
+  const spMap = rec.structural_plays || {};
+  const spKeys = Object.keys(spMap);
+  const structuralBlock = spKeys.length
+    ? html`<div class="chips mt-6">${spKeys.map((k) => {
+        const sp = spMap[k];
+        const txt = sp.hit === true
+          ? `${sp.name}：中 ${sp.hit_code || ''} (+${sp.net_rmb}元)`
+          : sp.hit === false ? `${sp.name}：未中 (${sp.net_rmb}元)` : `${sp.name}：待开奖`;
+        return html`<span class="chip${sp.hit ? ' hit' : ''}">${txt}</span>`;
+      })}</div>`
+    : '';
+
   return html`
     <div class="card">
       <h2>
@@ -58,6 +70,7 @@ function recordCard(rec) {
       <p class="muted mb-8">锁盘时间（北京时间）：${rec.locked_at_beijing}</p>
       ${postmortem}
       <div class="grid-2 grid-flush">${plays}</div>
+      ${structuralBlock}
     </div>`;
 }
 

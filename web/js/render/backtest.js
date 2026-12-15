@@ -1,7 +1,7 @@
 import { html, setHtml, setText, $, pct, signed } from '../utils.js';
 import { state, currentBundle } from '../state.js';
 import { PLAY_ORDER_FORECAST } from '../constants.js';
-import { renderEquityChart } from '../chart.js';
+import { renderArenaChart, renderEquityChart } from '../chart.js';
 
 function verdictBadge(s) {
   if (s.within_random_band !== false) return html`<span class="tag OK">与随机无异</span>`;
@@ -65,5 +65,36 @@ export function renderWalkForward() {
       <td>和${d.actual_sum} / 跨${d.actual_span} / ${d.actual_group_type}</td>
       ${['zhixuan', 'hezhi', 'dantuo', 'zu3', 'zu6'].map((id) => html`<td>${dailyCell(d.plays[id])}</td>`)}
     </tr>`));
+}
+
+export function renderStrategyArena() {
+  const b = currentBundle();
+  const arena = b && b.strategy_arena;
+  const win = arena && arena.windows && arena.windows[state.arenaWindow];
+  if (!win) return;
+
+  document.querySelectorAll('[data-arena-window]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.arenaWindow === state.arenaWindow));
+  });
+  setText('arena-summary-title', `多策略实验室（${win.eval_days} 期并行无未来函数回测 · ${win.issue_range}）`);
+  renderArenaChart(win);
+
+  const order = win.strategy_order || [];
+  setHtml('arena-tbody', order.map((sid) => {
+    const s = win.strategy_summaries[sid];
+    const saved = Number(s.saved_loss_vs_baseline_rmb || 0);
+    return html`
+      <tr>
+        <td><strong>${s.name}</strong></td>
+        <td>${s.active_days} / ${s.paused_days} / ${s.downshift_days}</td>
+        <td>${pct(s.hit_rate, 1)} / <span class="muted">${pct(s.theoretical_hit_prob, 1)}</span></td>
+        <td>${s.profit_days} 期 (${pct(s.profit_rate, 1)} vs ${pct(s.theoretical_profit_prob, 1)})</td>
+        <td>${s.total_cost_rmb} / ${s.total_payout_rmb} 元</td>
+        <td>${signed(s.net_rmb)} 元<br><span class="muted">实亏 ${pct(s.loss_rate, 1)} vs 理论 ${pct(s.theoretical_loss_rate, 1)}</span></td>
+        <td>${s.max_drawdown_rmb} 元<br><span class="muted">最长连亏 ${s.max_consecutive_miss} 期</span></td>
+        <td class="${saved >= 0 ? 'pos' : 'neg'}">${signed(saved)} 元<br><span class="muted">省投入 ${s.saved_cost_vs_baseline_rmb} 元</span></td>
+        <td class="muted">${s.vs_random_p_holm}</td>
+      </tr>`;
+  }));
 }
 

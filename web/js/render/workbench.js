@@ -1,7 +1,7 @@
 import { html, setHtml, setText, $, pct } from '../utils.js';
-import { state, currentBundle } from '../state.js';
-import { PROMO_BONUS } from '../constants.js';
+import { state, currentBundle, strategyConfig } from '../state.js';
 import { DEFAULT_FILTER, computeFilter, parseDigitList } from '../filter.js';
+import { evaluatePmf } from '../candidates.js';
 import { binomTwoSidedP } from '../stats.js';
 
 const val = (id) => $(id).value;
@@ -37,8 +37,12 @@ const PREVIEW_LIMIT = 40;
 const kpi = (label, value, style) => html`<div class="kpi"><div class="label">${label}</div><div class="val" style="${style || ''}">${value}</div></div>`;
 
 export function recalcFilter() {
+  const budgetCap = strategyConfig().single_issue_budget_cap_rmb;
+  setText('workbench-budget-tag', `预算上限 ${budgetCap} 元`);
+  setText('f-budget-trim-label', `按位置权重截断至 ${budgetCap} 元预算内（≤${Math.floor(budgetCap / 2)}注）`);
+
   const opts = readFilterOptions();
-  const r = computeFilter(opts, digitWeights());
+  const r = computeFilter(opts, digitWeights(), budgetCap);
   state.filteredNumbers = r.items.map((x) => x.code);
 
   const group = opts.betMode === 'group';
@@ -46,10 +50,11 @@ export function recalcFilter() {
     ${kpi(group ? '组选去重注数' : '直选注数', `${r.count} 注${opts.budgetTrim && r.rawCount > r.count ? ` (原${r.rawCount})` : ''}`)}
     ${kpi('单期所需金额', `${r.cost} 元`)}
     ${kpi('理论覆盖率', pct(r.coverage, 2))}
-    ${kpi('预算锁状态', r.overBudget ? '超20元上限' : '在预算内', `color:${r.overBudget ? 'var(--warn)' : 'var(--good)'}`)}`);
+    ${kpi('预算锁状态', r.overBudget ? `超${budgetCap}元上限` : '在预算内', `color:${r.overBudget ? 'var(--warn)' : 'var(--good)'}`)}`);
   renderFilterCheck(r, opts);
+  const tractorHint = r.tractorIgnoredInGroup ? ' · 注：定位拖拉机仅在直选口径生效，组选模式已自动跳过' : '';
   setText('filter-preview-label',
-    `满足条件的${group ? '组选' : '直选'}号码预览（共 ${r.count} 注，按位置权重排序，展示前 ${Math.min(r.count, PREVIEW_LIMIT)} 注）：`);
+    `满足条件的${group ? '组选' : '直选'}号码预览（共 ${r.count} 注，按位置权重排序，展示前 ${Math.min(r.count, PREVIEW_LIMIT)} 注${tractorHint}）：`);
   setHtml('filter-preview-chips', r.items.length
     ? r.items.slice(0, PREVIEW_LIMIT).map((x) => html`<span class="chip">${x.code}</span>`)
     : html`<span class="muted">无满足条件的号码，请放宽筛选条件。</span>`);
@@ -95,10 +100,17 @@ export function renderTemplates() {
   const b = currentBundle();
   if (!b) return;
   const promo = checked('promo-mode-toggle');
+  const uplift = strategyConfig().demo_promo_uplift || {};
   setHtml('templates-tbody', b.play_templates.map((t) => {
-    const bonus = promo ? PROMO_BONUS[t.play_type] || 0 : 0;
+    const pmf = (t.payout_pmf && t.payout_pmf.length)
+      ? t.payout_pmf.map((row) => ({
+          payout: row.payout > 0 && promo && row.tier ? row.payout + Number(uplift[row.tier] || 0) : row.payout,
+          prob: row.prob,
+        }))
+      : [{ payout: 0, prob: 1 - t.theoretical_hit_prob }, { payout: t.single_hit_prize_rmb + (promo ? Number(uplift[t.play_type] || 0) : 0), prob: t.theoretical_hit_prob }];
+    const m = evaluatePmf(pmf, t.cost_rmb);
+    const bonus = promo ? Number(uplift[t.play_type] || 0) : 0;
     const prize = t.single_hit_prize_rmb + bonus;
-    const rtp = t.expected_return_rate + (t.theoretical_hit_prob * bonus) / t.cost_rmb;
     return html`
       <tr>
         <td>${t.name}</td>
@@ -106,7 +118,7 @@ export function renderTemplates() {
         <td>${t.cost_rmb} 元</td>
         <td>${pct(t.theoretical_hit_prob)}</td>
         <td>${prize} 元${promo ? html` <span class="tag ACCUMULATING">派奖试算</span>` : ''}</td>
-        <td>${pct(rtp)}</td>
+        <td>${pct(m.rtp, 2)}</td>
         <td class="muted">${t.note}</td>
       </tr>`;
   }));

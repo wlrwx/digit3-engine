@@ -1,7 +1,36 @@
 import { html, setHtml, setText, $, pct } from '../utils.js';
-import { PLAY_ORDER_FORECAST, BUDGET_CAP_RMB } from '../constants.js';
+import { PLAY_ORDER_FORECAST } from '../constants.js';
+import { strategyConfig } from '../state.js';
 
 const kpi = (label, value, style) => html`<div class="kpi"><div class="label">${label}</div><div class="val" style="${style || ''}">${value}</div></div>`;
+
+export function renderStructuralPlays(b) {
+  const fc = b.next_forecast || {};
+  const spMap = fc.structural_plays || {};
+  const keys = Object.keys(spMap);
+  const card = $('structural-plays-card');
+  if (!keys.length) { card.hidden = true; return; }
+  card.hidden = false;
+
+  const plan = (b.budget_guard && b.budget_guard.action_plan) || {};
+  const tag = $('structural-action-tag');
+  tag.className = `tag ${plan.mode || 'NORMAL'}`;
+  tag.textContent = plan.mode ? `当前建议：${plan.mode}（${plan.recommended_budget_rmb ?? 0}元）` : '结构性优选';
+  setText('structural-action-note', plan.reason || '不靠选号预测，只通过结构化玩法与规则档位降低亏损率或提升命中率。');
+
+  setHtml('structural-plays-container', keys.map((k) => {
+    const p = spMap[k];
+    const rtp = Number(p.expected_return_rate || 0);
+    const lossRate = 1 - rtp;
+    return html`
+      <div class="card card--inset">
+        <h2><span>${p.name}</span><span class="tag OK">${p.tickets_count}注 / ${p.cost_rmb}元</span></h2>
+        <div class="chips">${(p.numbers || []).map((n) => html`<span class="chip">${n}</span>`)}</div>
+        <p class="muted mt-6 m0">命中率 ${pct(p.theoretical_hit_prob, 1)} · 净盈利概率 ${pct(p.theoretical_profit_prob || 0, 1)} · 精确返奖率 <strong>${pct(rtp, 2)}</strong>（亏损率 ${pct(lossRate, 2)}）· σ=±${Number(p.exact_sigma_rmb || 0).toFixed(1)}元</p>
+        <p class="muted mt-6 m0">${p.rationale}</p>
+      </div>`;
+  }));
+}
 
 export function renderRadars(b) {
   setHtml('radars-container', b.radars.map((r) => html`
@@ -32,15 +61,17 @@ function playExtras(p) {
 }
 
 export function renderForecast(b) {
+  renderStructuralPlays(b);
   const fc = b.next_forecast;
+  const budgetCap = strategyConfig().single_issue_budget_cap_rmb;
   setText('forecast-title', `第 ${fc.target_issue} 期参考号码生成与五大玩法对比（基于前 ${fc.history_issues_used} 期 · 无预测力）`);
   setText('budget-allocation-note', fc.budget_allocation_note || '');
 
   const total = Number(fc.total_all_plays_cost_rmb || 0);
   const warn = $('plays-budget-warning');
-  warn.hidden = total <= BUDGET_CAP_RMB;
-  if (total > BUDGET_CAP_RMB) {
-    setHtml(warn, html`<span>⚠️ 以下五大玩法若同时购买，单期合计 <strong>${total} 元</strong>，是 ${BUDGET_CAP_RMB} 元预算锁的 ${(total / BUDGET_CAP_RMB).toFixed(1)} 倍。<strong>只能择一参考</strong>，切勿叠加满配。</span><span class="tag CIRCUIT_BREAKER_TRIGGERED">超出预算锁</span>`);
+  warn.hidden = total <= budgetCap;
+  if (total > budgetCap) {
+    setHtml(warn, html`<span>⚠️ 以下五大玩法若同时购买，单期合计 <strong>${total} 元</strong>，是 ${budgetCap} 元预算锁的 ${(total / budgetCap).toFixed(1)} 倍。<strong>只能择一参考</strong>，切勿叠加满配。</span><span class="tag CIRCUIT_BREAKER_TRIGGERED">超出预算锁</span>`);
   }
 
   const top3 = fc.position_top3;

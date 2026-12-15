@@ -3,7 +3,7 @@ import { $, setText } from './utils.js';
 import { renderHeader, renderFooterBuild, renderSourceTag } from './render/header.js';
 import { renderRadars, renderForecast, renderVariance, renderCoverage } from './render/forecast.js';
 import { renderArchive } from './render/archive.js';
-import { renderWalkForward } from './render/backtest.js';
+import { renderWalkForward, renderStrategyArena } from './render/backtest.js';
 import { renderTemplates, renderRtpTable, recalcFilter, copyFilteredNumbers } from './render/workbench.js';
 import { renderPositionStats, renderDraws, renderHalfPack, renderRandomness, renderExperiments } from './render/history.js';
 import { renderVirtualLedger } from './render/ledger.js';
@@ -24,6 +24,7 @@ function render() {
   renderCoverage(b);
   renderArchive(b);
   renderWalkForward();
+  renderStrategyArena();
   renderTemplates();
   renderRtpTable();
   renderPositionStats(b);
@@ -74,11 +75,12 @@ function readHash() {
 /* ---------- 事件（统一委托，无内联 onclick） ---------- */
 function bindEvents() {
   document.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-lottery],[data-tab],[data-wf-window],[data-ledger-play],[data-action]');
+    const el = e.target.closest('[data-lottery],[data-tab],[data-wf-window],[data-arena-window],[data-ledger-play],[data-action]');
     if (!el) return;
     if (el.dataset.lottery) setLottery(el.dataset.lottery);
     else if (el.dataset.tab) setTab(el.dataset.tab);
     else if (el.dataset.wfWindow) { state.wfWindow = el.dataset.wfWindow; renderWalkForward(); }
+    else if (el.dataset.arenaWindow) { state.arenaWindow = el.dataset.arenaWindow; renderStrategyArena(); }
     else if (el.dataset.ledgerPlay) { state.ledgerPlay = el.dataset.ledgerPlay; renderVirtualLedger(); }
     else if (el.dataset.action === 'copy-filter') copyFilteredNumbers();
     else if (el.dataset.action === 'sim-run') { state.simSeed = (state.simSeed * 1664525 + 1013904223) >>> 0; runSimulation(); }

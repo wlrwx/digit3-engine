@@ -21,15 +21,26 @@ export function renderFooterBuild(data) {
 }
 
 export function renderBudgetGuard(g) {
-  $('budget-guard-bar').classList.toggle('blocked', !g.allowed);
+  const plan = g.action_plan || {};
+  const paused = !g.allowed || plan.mode === 'PAUSE';
+  $('budget-guard-bar').classList.toggle('blocked', paused);
   const badge = $('guard-badge');
-  badge.className = 'tag ' + (g.allowed ? 'OK' : 'CIRCUIT_BREAKER_TRIGGERED');
-  badge.textContent = g.allowed ? '风控放行 OK' : '触发风控熔断';
+  const modeLabels = {
+    NORMAL: '正常防守 NORMAL',
+    DOWNSHIFT: '主动降档 DOWNSHIFT',
+    PAUSE: '熔断休战 PAUSE',
+    PROMO_BOOST: '派奖切换 PROMO',
+  };
+  badge.className = 'tag ' + (plan.mode || (g.allowed ? 'OK' : 'CIRCUIT_BREAKER_TRIGGERED'));
+  badge.textContent = modeLabels[plan.mode] || (g.allowed ? '风控放行 OK' : '触发风控熔断');
 
-  const base = `单期上限 ${g.budget_cap_rmb} 元 · 本月(${g.target_month})主力参考亏损 ${g.month_loss_rmb} / ${g.monthly_stop_loss_rmb} 元 · 连黑 ${g.consecutive_misses} / ${g.circuit_breaker_threshold} 期 · 严禁倍投`;
+  const base = `单期上限 ${g.budget_cap_rmb} 元 · 本月(${g.target_month})主力亏损 ${g.month_loss_rmb} / ${g.monthly_stop_loss_rmb} 元 · 连黑 ${g.consecutive_misses} / ${g.circuit_breaker_threshold} 期 · 严禁倍投`;
+  const planLine = plan.reason
+    ? html`<br><span class="muted">执行动作：${plan.reason}（建议单期预算 ${plan.recommended_budget_rmb ?? 0} 元）</span>`
+    : '';
   setHtml('guard-summary', g.allowed
-    ? html`<strong>预算与熔断状态：</strong>${base}`
-    : html`<strong>风控熔断提示：</strong>${base}<br><span class="text-bad">拦截原因：${(g.reasons || []).join('；')}</span>`);
+    ? html`<strong>预算与风控状态：</strong>${base}${planLine}`
+    : html`<strong>风控熔断提示：</strong>${base}<br><span class="text-bad">拦截原因：${(g.reasons || []).join('；')}</span>${planLine}`);
 }
 
 /** 历史开奖表所用的数据来源徽章 */

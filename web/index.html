@@ -65,6 +65,15 @@
 
       <div class="grid-3" id="radars-container"></div>
 
+      <div class="card card--accent" id="structural-plays-card">
+        <h2>
+          <span id="structural-plays-title">结构性优势方案（精确数学降损 / 高命中覆盖）</span>
+          <span class="tag NORMAL" id="structural-action-tag">动作建议</span>
+        </h2>
+        <p class="muted mb-8" id="structural-action-note"></p>
+        <div class="grid-2 grid-flush" id="structural-plays-container"></div>
+      </div>
+
       <div class="card">
         <h2>
           <span id="forecast-title">参考号码生成与五大玩法对比</span>
@@ -153,6 +162,32 @@
         </div>
       </div>
 
+      <div class="card" id="arena-card">
+        <h2>
+          <span id="arena-summary-title">多策略实验室（Strategy Arena · 6 策略严格无未来函数并行实测）</span>
+          <span class="h2-actions">
+            <button class="btn sm" data-arena-window="30" aria-pressed="false">近 30 期</button>
+            <button class="btn sm" data-arena-window="100" aria-pressed="true">近 100 期</button>
+            <button class="btn sm" data-arena-window="300" aria-pressed="false">全量实测</button>
+            <span class="tag MEDIUM">主动风控 & 结构降损同台</span>
+          </span>
+        </h2>
+        <div class="chart-box">
+          <div class="legend" id="arena-chart-legend"></div>
+          <div id="arena-chart-svg"></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>策略名称</th><th>出手/休战/降档</th><th>实测命中率 / 理论</th>
+              <th>盈利天数 / 概率</th><th>累计投入 / 奖金</th><th>净盈亏 (实际亏损率 vs 理论)</th>
+              <th>最大回撤</th><th>相对默认省亏</th><th>Holm 校正 p</th>
+            </tr></thead>
+            <tbody id="arena-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="card">
         <h2><span>参数与策略调整建议（基于实测诊断）</span><span class="tag ACCUMULATING">风控优先</span></h2>
         <div class="table-wrap">
@@ -184,7 +219,7 @@
           <span>全维度缩水筛选器（实时预览具体号码）</span>
           <span class="h2-actions">
             <button type="button" class="btn sm" id="btn-copy-filter" data-action="copy-filter">一键复制号码</button>
-            <span class="tag">预算上限 20 元</span>
+            <span class="tag" id="workbench-budget-tag">预算上限 20 元</span>
           </span>
         </h2>
         <div class="controls">
@@ -233,7 +268,7 @@
           <label><input type="checkbox" id="f-ex-gstraight" /> 排除组选顺子（48注，如 132）</label>
           <label><input type="checkbox" id="f-ex-road" checked /> 排除全同路（012路全同）</label>
           <label><input type="checkbox" id="f-ex-extsum" /> 杀极端和值（0-8 / 19-27）</label>
-          <label><input type="checkbox" id="f-budget-trim" /> 按位置权重截断至 20 元预算内（≤10注）</label>
+          <label><input type="checkbox" id="f-budget-trim" /> <span id="f-budget-trim-label">按位置权重截断至预算上限内</span></label>
         </div>
         <div class="kpi-row" id="filter-kpis"></div>
         <div id="filter-check"></div>
@@ -363,29 +398,36 @@
           <label class="ctrl">单期预算（元）
             <input type="number" id="opt-budget" min="2" max="1000" step="2" value="20" />
           </label>
+          <label class="ctrl">资金分配方式
+            <select id="opt-alloc">
+              <option value="coverage">分号覆盖（提命中不倍投）</option>
+              <option value="multiplier">同号倍投（放大单注奖金）</option>
+            </select>
+          </label>
           <label class="ctrl">排序依据
             <select id="opt-sort">
               <option value="rtp">返奖率（亏得最少）</option>
-              <option value="hit">至少中奖概率（命中最频繁）</option>
+              <option value="hit">命中概率（命中最频繁）</option>
               <option value="sigma">波动最小（体感最稳）</option>
             </select>
           </label>
-          <label class="ctrl">派奖加奖试算
-            <span class="inline-check"><input type="checkbox" id="opt-promo" /> 计入加奖（仅限有玩法类型的项）</span>
+          <label class="ctrl">派奖 / 帕累托筛选
+            <span class="inline-check"><input type="checkbox" id="opt-promo" /> 计入加奖</span>
+            <span class="inline-check"><input type="checkbox" id="opt-pareto-only" /> 仅看帕累托最优</span>
           </label>
         </form>
         <div id="opt-result"></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>#</th><th>玩法</th><th>花费</th><th>至少中一注概率</th><th>单次奖金</th><th>返奖率</th><th>期望亏损/期</th><th>波动 σ</th><th>可信度</th></tr></thead>
+            <thead><tr><th>#</th><th>玩法</th><th>花费</th><th>命中率</th><th>盈利概率</th><th>返奖率 / 亏损率</th><th>期望亏损/期</th><th>精确 σ</th><th>帕累托 / 可信度</th></tr></thead>
             <tbody id="opt-tbody"></tbody>
           </table>
         </div>
-        <p class="muted mt-6">单注类玩法（2 元/注）按预算买满 n 注，σ 与"至少中一注"按各注独立近似；包号手法按其固定注数计算。</p>
+        <p class="muted mt-6">基于 1000 个开奖号精确离散分布 PMF 计算（零独立近似）。覆盖模式超出最大互异注数自动截断，非对称重叠玩法按单注倍投精确计。</p>
       </div>
 
       <div class="card">
-        <h2><span>常规期 vs 派奖加奖期：返奖率对比</span><span class="tag ACCUMULATING">试算</span></h2>
+        <h2><span>常规期 vs 派奖加奖期：返奖率对比与回本门槛</span><span class="tag ACCUMULATING">精确枚举</span></h2>
         <p class="muted mb-8" id="promo-bonus-note"></p>
         <div class="table-wrap">
           <table>
@@ -393,10 +435,17 @@
             <tbody id="promo-tbody"></tbody>
           </table>
         </div>
+        <h2 class="mt-14"><span>达到目标返奖率（60% / 75% / 90% / 100%回本）所需单注加奖门槛</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>玩法</th><th>成本</th><th>命中率</th><th>常规返奖率</th><th>达 60%</th><th>达 75%</th><th>达 90%</th><th>100% 回本</th><th>试算加奖 → 返奖率</th></tr></thead>
+            <tbody id="promo-threshold-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
       <div class="card">
-        <h2><span>连亏与破产模拟（蒙特卡洛）</span><span class="tag">2000 条路径</span></h2>
+        <h2><span>连亏与破产模拟（多档离散 PMF 蒙特卡洛）</span><span class="tag">2000 条路径</span></h2>
         <form class="controls" id="sim-form">
           <label class="ctrl">投注配置
             <select id="sim-profile"></select>
@@ -407,14 +456,16 @@
           <label class="ctrl">连续投注期数（≤2000）
             <input type="number" id="sim-periods" min="1" max="2000" value="200" />
           </label>
-          <label class="ctrl">加奖期口径
-            <span class="inline-check"><input type="checkbox" id="sim-promo" /> 每期都按加奖计</span>
+          <label class="ctrl">风控与加奖选项
+            <span class="inline-check"><input type="checkbox" id="sim-promo" /> 每期按加奖计</span>
+            <span class="inline-check"><input type="checkbox" id="sim-active-risk" checked /> 对比主动风控（降档+休战）</span>
           </label>
           <label class="ctrl">&nbsp;
             <button type="button" class="btn" id="sim-run" data-action="sim-run">重新模拟</button>
           </label>
         </form>
         <div class="kpi-row" id="sim-kpis"></div>
+        <div id="sim-compare-note"></div>
         <div class="chart-box"><div id="sim-chart"></div></div>
         <p class="muted m0" id="sim-note"></p>
       </div>
