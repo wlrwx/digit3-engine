@@ -2,7 +2,7 @@ import json
 import shutil
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from engine.backtest.arena import run_strategy_arena
@@ -22,7 +22,12 @@ from engine.review.ledger import (
     settle_virtual_ledger,
     summarize_ledger_by_play,
 )
-from engine.sources.draw_loader import DrawRecord, load_draws, load_lottery_configs
+from engine.sources.draw_loader import (
+    DrawRecord,
+    load_draws,
+    load_lottery_configs,
+    predict_next_issue,
+)
 from engine.sources.fetcher import RawDrawCandidate, append_verified_draws
 from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
 
@@ -250,11 +255,16 @@ class TestTask5SiteBundleWiring(unittest.TestCase):
             tmp_root = Path(tmp)
             shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
             shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
-            # 追加一期 2026335 开奖，触发生成全新的 2026336 锁盘快照
+            # 动态追加下一期模拟开奖，触发生成全新锁盘快照（不硬编码期号，避免真实开奖同步后期号重复）
             for lot in ("pl3", "fc3d"):
+                cur_draws = load_draws(tmp_root, lot)
+                next_day = date.fromisoformat(cur_draws[-1].draw_date) + timedelta(days=1)
+                next_issue = predict_next_issue(cur_draws, today_bj=next_day)
                 csv_path = tmp_root / "data" / lot / "draws.csv"
                 with csv_path.open("a", encoding="utf-8") as f:
-                    f.write("2026335,2026-12-15,2,5,8,,,,45000000,0,,official_verified\n")
+                    f.write(
+                        f"{next_issue},{next_day.isoformat()},2,5,8,,,,45000000,0,,official_verified\n"
+                    )
             out_path = build_site(tmp_root)
             payload = json.loads(out_path.read_text(encoding="utf-8"))
             self.assertEqual(payload["version"], "0.8.0")
