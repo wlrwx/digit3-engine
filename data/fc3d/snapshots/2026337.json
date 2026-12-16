@@ -1,0 +1,170 @@
+{
+  "schema_version": 2,
+  "lottery": "fc3d",
+  "target_issue": "2026337",
+  "strategies": {
+    "radars": [
+      {
+        "id": "radar_balanced",
+        "title": "均衡形态参考（主走廊）",
+        "tag": "结构密集区",
+        "risk_level": "MEDIUM",
+        "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选（33 注组六）空间。",
+        "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+      },
+      {
+        "id": "radar_low_var",
+        "title": "低方差组选参考",
+        "tag": "预算可控",
+        "risk_level": "LOW",
+        "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+        "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+      },
+      {
+        "id": "radar_risk_watch",
+        "title": "高风险 / 偏态观察池",
+        "tag": "禁止盲目追杀",
+        "risk_level": "HIGH",
+        "summary": "当前遗漏最高 1/8 半包：小大小 （已漏 16 期，间隔倍率 2.0x）",
+        "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+      }
+    ],
+    "plays": {
+      "zhixuan": {
+        "numbers": [
+          "743",
+          "843",
+          "943",
+          "346",
+          "753"
+        ],
+        "tickets_count": 5,
+        "cost_rmb": 10
+      },
+      "hezhi": {
+        "numbers": [
+          "138",
+          "345",
+          "156",
+          "048",
+          "057",
+          "039",
+          "147",
+          "246",
+          "237",
+          "129"
+        ],
+        "tickets_count": 10,
+        "cost_rmb": 20
+      },
+      "dantuo": {
+        "numbers": [
+          "036",
+          "136",
+          "236",
+          "346",
+          "356",
+          "367",
+          "368",
+          "369"
+        ],
+        "tickets_count": 8,
+        "cost_rmb": 16
+      },
+      "zu3": {
+        "numbers": [
+          "336",
+          "338",
+          "366",
+          "066",
+          "166"
+        ],
+        "tickets_count": 5,
+        "cost_rmb": 10
+      },
+      "zu6": {
+        "numbers": [
+          "035",
+          "036",
+          "038",
+          "056",
+          "058",
+          "068",
+          "356",
+          "358",
+          "368",
+          "568"
+        ],
+        "tickets_count": 10,
+        "cost_rmb": 20
+      }
+    },
+    "structural_plays": {
+      "fc3d_hezhi_opt": {
+        "name": "3D 官方和数 12+15（最低亏损率）",
+        "numbers": [
+          "和12",
+          "和15"
+        ],
+        "target_sums": [
+          12,
+          15
+        ],
+        "tickets_count": 2,
+        "cost_rmb": 4
+      },
+      "fc3d_hezhi_quad": {
+        "name": "3D 官方和数 12–15（四点均衡）",
+        "numbers": [
+          "和12",
+          "和13",
+          "和14",
+          "和15"
+        ],
+        "target_sums": [
+          12,
+          13,
+          14,
+          15
+        ],
+        "tickets_count": 4,
+        "cost_rmb": 8
+      },
+      "fc3d_guess1d_3": {
+        "name": "3D 猜1D 3码覆盖（高命中）",
+        "numbers": [
+          "猜1D:3",
+          "猜1D:6",
+          "猜1D:8"
+        ],
+        "digits": [
+          3,
+          6,
+          8
+        ],
+        "tickets_count": 3,
+        "cost_rmb": 6
+      },
+      "fc3d_guess1d_1": {
+        "name": "3D 猜1D 单码降档（2元）",
+        "numbers": [
+          "猜1D:3"
+        ],
+        "digits": [
+          3
+        ],
+        "tickets_count": 1,
+        "cost_rmb": 2
+      }
+    },
+    "action_plan": {
+      "mode": "NORMAL",
+      "recommended_budget_rmb": 8,
+      "recommended_play_id": "fc3d_hezhi_quad",
+      "reason": "常规防守：福彩3D 优先结构高返奖和数 12–15（8 元，RTP 53.6%）。"
+    }
+  },
+  "locked_at_utc": "2026-12-16T14:21:09Z",
+  "prev_sha256": "e8522762bb37d79cf76c3afcf80b42ae2103789a52f892ba6694caa173764dd3",
+  "sha256": "0ef6daaa3672c4448e46722ff9de810eb08da4b9fdc572495565f34490becc65"
+}
