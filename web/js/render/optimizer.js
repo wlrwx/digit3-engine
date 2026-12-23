@@ -1,7 +1,7 @@
 import { html, setHtml, setText, $, pct, signed } from '../utils.js';
 import { state, currentBundle, strategyConfig } from '../state.js';
 import { buildCandidates, rankCandidates, evaluate, promoBonus } from '../candidates.js';
-import { compareActiveRisk, simulateBankroll } from '../sim.js';
+import { compareSpendCap, simulateBankroll } from '../sim.js';
 import { renderFanChart } from '../chart.js';
 
 const num = (id, d) => { const n = Number(($(id) || {}).value); return Number.isFinite(n) && n > 0 ? n : d; };
@@ -51,20 +51,20 @@ export function renderOptimizer() {
     return;
   }
 
-  const best = ranked[0];
+  // 首选只从已核对官方奖级的玩法里挑；待核对的仍列在表里
+  const best = ranked.find((r) => r.verified) || ranked[0];
   const minRtp = Math.min(...allRanked.map((r) => r.rtp));
   const maxRtp = Math.max(...allRanked.map((r) => r.rtp));
-  const verifiedBest = ranked.find((r) => r.verified) || best;
   setHtml('opt-result', html`
     <div class="callout">
-      <strong>按${{ rtp: '返奖率（最低亏损）', hit: '命中概率', sigma: '最低波动' }[sortKey]}排序，首选：${best.name}</strong>
+      <strong>按${{ rtp: '返奖率（最低亏损）', hit: '盈利概率', sigma: '最低波动' }[sortKey]}排序，首选：${best.name}</strong>
       （花费 ${best.spend} 元${best.n > 1 ? ` · ${best.n} 注` : ''}${best.modeNote ? ` · ${best.modeNote}` : ''}，命中率 ${pct(best.hitProb, 1)}，盈利概率 ${pct(best.profitProb, 1)}，返奖率 ${pct(best.rtp, 2)}，亏损率 ${pct(best.lossRate, 2)}，σ=±${best.sigma.toFixed(1)} 元）。<br>
-      <span class="muted">当前候选返奖率跨度 ${pct(minRtp, 2)} ~ ${pct(maxRtp, 2)}：选对玩法每 ${best.spend} 元预算期望少亏约 <strong>${(best.spend * (maxRtp - minRtp)).toFixed(2)} 元</strong>，但数学期望仍为负。${best.verified ? '' : '⚠️ 首选项为规则文字解释口径，可对照已核对官方表项：' + verifiedBest.name + '。'}</span>
+      <span class="muted">当前候选返奖率跨度 ${pct(minRtp, 2)} ~ ${pct(maxRtp, 2)}：选对玩法每 ${best.spend} 元预算期望少亏约 <strong>${(best.spend * (maxRtp - minRtp)).toFixed(2)} 元</strong>，但数学期望仍为负。首选只取官方表已核对的玩法；从不盈利或几乎只能拿回部分本金的组合已过滤。</span>
     </div>`);
 
   setHtml('opt-tbody', ranked.slice(0, 18).map((r, i) => {
     const archTag = r.archetypes && r.archetypes.includes('min_loss') ? '最低亏损'
-      : r.archetypes && r.archetypes.includes('max_hit') ? '最高命中'
+      : r.archetypes && r.archetypes.includes('max_hit') ? '最易盈利'
         : r.archetypes && r.archetypes.includes('low_variance') ? '最低波动' : '';
     return html`
       <tr>
@@ -147,25 +147,25 @@ export function fillSimProfiles() {
   if (list.some((c) => c.id === cur)) sel.value = cur;
 }
 
-function resolveDownshiftTarget(b, cands, baseEval, promo, ctx) {
+function resolveLightTarget(b, cands, baseEval, promo, ctx) {
   const lot = state.lottery;
   if (lot === 'fc3d') {
     const found = cands.find((x) => x.id === 'hezhi_pack_12_15');
     if (found && found.cost < baseEval.spend) {
       const ev = evaluate(found, 1e9, promo, 'coverage', ctx);
-      return { downshiftCost: ev.spend, downshiftPmf: ev.payoutPmf, label: found.name };
+      return { lightCost: ev.spend, lightPmf: ev.payoutPmf, label: found.name };
     }
   }
   // 排列3 或已低至 ≤4 元时：6元轻仓组六 3注
   if (baseEval.spend > 6) {
     const bonus = promo ? Number((ctx.promoUplift || {}).zu6 || 0) : 0;
     return {
-      downshiftCost: 6,
-      downshiftPmf: [{ payout: 0, prob: 0.982 }, { payout: 173 + bonus, prob: 0.018 }],
+      lightCost: 6,
+      lightPmf: [{ payout: 0, prob: 0.982 }, { payout: 173 + bonus, prob: 0.018 }],
       label: '轻仓组六 3注(6元)',
     };
   }
-  return { downshiftCost: baseEval.spend, downshiftPmf: baseEval.payoutPmf, label: baseEval.name };
+  return { lightCost: baseEval.spend, lightPmf: baseEval.payoutPmf, label: baseEval.name };
 }
 
 export function runSimulation() {
@@ -175,10 +175,10 @@ export function runSimulation() {
   if (!c) return;
 
   const sc = strategyConfig();
-  const riskCfg = sc.active_risk || {};
   const ctx = optimizerCtx(b);
   const promo = $('sim-promo').checked;
-  const useActiveRisk = $('sim-active-risk') ? $('sim-active-risk').checked : false;
+  const useCap = $('sim-spend-cap') ? $('sim-spend-cap').checked : false;
+  const monthlyCap = (sc.monthly_spend_cap_rmb || {})[state.lottery] ?? (state.lottery === 'fc3d' ? 248 : 620);
   const e = evaluate(c, Math.max(c.cost, 1e9), promo, 'coverage', ctx);
   const bankroll = num('sim-bankroll', 1000);
   const periods = Math.min(2000, Math.round(num('sim-periods', 200)));
@@ -193,25 +193,26 @@ export function runSimulation() {
 
   let sim;
   let guarded = null;
-  if (useActiveRisk) {
-    const ds = resolveDownshiftTarget(b, cands, e, promo, ctx);
-    const cmp = compareActiveRisk(baseOpts, {
+  if (useCap) {
+    const ds = resolveLightTarget(b, cands, e, promo, ctx);
+    const cmp = compareSpendCap(baseOpts, {
       enabled: true,
-      downshiftMiss: riskCfg.downshift_miss_threshold ?? 4,
-      downshiftCost: ds.downshiftCost,
-      downshiftPmf: ds.downshiftPmf,
-      pauseMiss: sc.max_consecutive_miss_circuit_breaker ?? 8,
-      cooldownPeriods: riskCfg.pause_cooldown_periods ?? 3,
+      monthlyCap,
+      periodsPerMonth: 30,
+      lightCost: ds.lightCost,
+      lightPmf: ds.lightPmf,
     });
     sim = cmp.unguarded;
     guarded = cmp.guarded;
+    const perYuan = (x) => (x.meanSpent > 0 ? (bankroll - x.meanFinal) / x.meanSpent : 0);
     setHtml('sim-compare-note', html`
       <div class="callout">
-        <strong>主动风控实测对照（绿线 vs 蓝线，降档目标：${ds.label} ${ds.downshiftCost}元）：</strong>
-        破产概率 <strong>${pct(sim.ruinProb, 1)} → ${pct(guarded.ruinProb, 1)}</strong>，
+        <strong>月度花费上限 ${monthlyCap} 元对照（按每月 30 期；绿线 vs 蓝线，收尾档：${ds.label} ${ds.lightCost}元）：</strong>
+        平均花费 <strong>${Math.round(sim.meanSpent)} → ${Math.round(guarded.meanSpent)} 元</strong>，
         中位终值 <strong>${Math.round(sim.medianFinal)} → ${Math.round(guarded.medianFinal)} 元</strong>，
-        中位最大回撤 <strong>${Math.round(sim.medianMaxDrawdown)} → ${Math.round(guarded.medianMaxDrawdown)} 元</strong>
-        （平均休战保护 ${guarded.meanPausedPeriods.toFixed(1)} 期，平均少花 ${(sim.meanSpent - guarded.meanSpent).toFixed(0)} 元）。
+        破产概率 <strong>${pct(sim.ruinProb, 1)} → ${pct(guarded.ruinProb, 1)}</strong>，
+        平均停手 ${guarded.meanPausedPeriods.toFixed(1)} 期。
+        每投 1 元亏损 <strong>${perYuan(sim).toFixed(2)} → ${perYuan(guarded).toFixed(2)} 元</strong>：少亏来自少买，并非胜率提高。
       </div>`);
   } else {
     sim = simulateBankroll(baseOpts);
@@ -226,7 +227,7 @@ export function runSimulation() {
     ${kpi('单期期望亏损', `${e.expectedLoss.toFixed(2)} 元`)}
     ${kpi('95% 最长净亏连黑', `${Math.round(sim.p95MaxMiss)} 期`)}`);
   renderFanChart('sim-chart', sim, bankroll, guarded);
-  setText('sim-note', `${sim.paths} 条多档离散 PMF 模拟路径（种子 ${state.simSeed}）。浅带 5%~95%，深带 25%~75%，蓝线无风控中位数，橙虚线均值${guarded ? '，绿实线开启主动风控中位数' : ''}。`);
+  setText('sim-note', `${sim.paths} 条多档离散 PMF 模拟路径（种子 ${state.simSeed}）。浅带 5%~95%，深带 25%~75%，蓝线无风控中位数，橙虚线均值${guarded ? '，绿实线月度上限中位数' : ''}。`);
 }
 
 export function renderOptimizerTab() {

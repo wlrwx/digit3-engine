@@ -36,3 +36,8 @@
   th, td { padding: 6px 7px; }
   .kpi { min-width: 100%; }
 }
+
+/* 手机端：网格子项与长标签不撑破视口 */
+.grid-2 > *, .grid-3 > * { min-width: 0; }
+.card h2 > * { min-width: 0; max-width: 100%; }
+#source-tag, #ledger-lock-count-tag { white-space: normal; }

@@ -15,11 +15,11 @@ export function renderStructuralPlays(b) {
   const plan = (b.budget_guard && b.budget_guard.action_plan) || {};
   const tag = $('structural-action-tag');
   tag.className = `tag ${plan.mode || 'NORMAL'}`;
-  tag.textContent = plan.mode ? `当前建议：${plan.mode}（${plan.recommended_budget_rmb ?? 0}元）` : '结构性优选';
+  tag.textContent = plan.mode ? `本期建议金额 ${plan.recommended_budget_rmb ?? 0} 元` : '结构性优选';
   const fc3dHint = b.config && b.config.code === 'pl3'
     ? ' · 提示：福彩3D 独有的 4元/8元官方和数（最低亏损率 45.25%）与 6元猜1D（65.7%命中）请点右上角「福彩3D (FC3D)」查看。'
     : '';
-  setText('structural-action-note', (plan.reason || '不靠选号预测，只通过结构化玩法与规则档位降低亏损率或提升命中率。') + fc3dHint);
+  setText('structural-action-note', '不靠选号预测，只通过结构化玩法降低亏损率或提升命中率。' + fc3dHint);
 
   setHtml('structural-plays-container', keys.map((k) => {
     const p = spMap[k];

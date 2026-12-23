@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from engine.backtest.arena import run_strategy_arena
 from engine.build_site import build_site
@@ -29,9 +30,19 @@ from engine.sources.draw_loader import (
     predict_next_issue,
 )
 from engine.sources.fetcher import RawDrawCandidate, append_verified_draws
-from engine.strategy.budget_guard import check_budget_guard, load_strategy_config
+from engine.strategy.budget_guard import (
+    check_budget_guard,
+    load_strategy_config,
+    month_spent_from_snapshots,
+    monthly_cap,
+    next_draw_date,
+    pick_spend_tier,
+    plan_issue,
+)
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# 依赖开奖数据的测试读固定样本，新开奖不会改变测试结果
+FIXTURE_ROOT = ROOT_DIR / "tests" / "fixtures" / "repo"
 CFG = load_lottery_configs(ROOT_DIR)
 STRAT = load_strategy_config(ROOT_DIR)
 
@@ -46,59 +57,80 @@ def _draw(issue: str, day: str, digits=(3, 5, 7), promo=False) -> DrawRecord:
 
 
 class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
-    def test_budget_guard_action_plan_transitions_and_missing_config(self) -> None:
-        # 1. Normal mode with active_risk_cfg=None fallback
-        n_fc = check_budget_guard(
-            "fc3d", cost_rmb=8, multiplier=1, consecutive_misses=0, month_loss_rmb=0,
-            lottery_cfg=CFG["fc3d"], strategy_cfg={}, target_month="2026-12", active_risk_cfg=None,
-        )
-        self.assertEqual(n_fc["action_plan"]["mode"], "NORMAL")
-        self.assertEqual(n_fc["action_plan"]["recommended_play_id"], "fc3d_hezhi_quad")
-        self.assertEqual(n_fc["action_plan"]["recommended_budget_rmb"], 8)
+    def test_spend_tiers_match_shared_fixture(self) -> None:
+        cases = json.loads((ROOT_DIR / "tests" / "fixtures" / "spend_tiers.json").read_text("utf-8"))
+        for c in cases:
+            self.assertEqual(pick_spend_tier(c["spent"], c["cap"], c["normal"], c["light"]), c["tier"], c)
 
-        n_pl = check_budget_guard(
-            "pl3", cost_rmb=20, multiplier=1, consecutive_misses=0, month_loss_rmb=0,
-            lottery_cfg=CFG["pl3"], strategy_cfg={}, target_month="2026-12",
-        )
-        self.assertEqual(n_pl["action_plan"]["mode"], "NORMAL")
-        self.assertEqual(n_pl["action_plan"]["recommended_play_id"], "zu6")
+    def test_plan_issue_modes_and_promo(self) -> None:
+        for lot, normal, light in (("pl3", 20, 6), ("fc3d", 8, 4)):
+            cap = monthly_cap(STRAT, lot)
+            self.assertEqual(cap, normal * 31)  # 常规档可买满整月
+            self.assertEqual(plan_issue(lot, normal * 30, STRAT)["recommended_budget_rmb"], normal)
+            trim = plan_issue(lot, cap - light, STRAT)
+            self.assertEqual((trim["mode"], trim["recommended_budget_rmb"]), ("TRIM", light))
+            self.assertEqual(plan_issue(lot, cap, STRAT)["mode"], "PAUSE")
+        flat = {**STRAT, "monthly_spend_cap_rmb": 200}
+        self.assertEqual(plan_issue("fc3d", 0, flat, promo_active=True)["mode"], "PROMO_BOOST")
+        # 派奖也不能突破月度上限
+        self.assertEqual(plan_issue("fc3d", 197, flat, promo_active=True)["mode"], "PAUSE")
+        self.assertEqual(plan_issue("pl3", 185, flat, promo_active=True)["mode"], "TRIM")
 
-        # 2. Downshift at 4 misses or 70% monthly stop loss (140 RMB)
-        d_fc = check_budget_guard(
-            "fc3d", cost_rmb=8, multiplier=1, consecutive_misses=4, month_loss_rmb=20,
-            lottery_cfg=CFG["fc3d"], strategy_cfg=STRAT, target_month="2026-12",
-        )
-        self.assertEqual(d_fc["action_plan"]["mode"], "DOWNSHIFT")
-        self.assertEqual(d_fc["action_plan"]["recommended_play_id"], "fc3d_hezhi_opt")
-        self.assertLessEqual(d_fc["action_plan"]["recommended_budget_rmb"], 6)
+    def test_backtest_decision_matches_live_plan(self) -> None:
+        for lot in ("pl3", "fc3d"):
+            history = load_draws(FIXTURE_ROOT, lot)[-60:]
+            cap = monthly_cap(STRAT, lot)
+            for spent in (0, cap - 20, cap - 8, cap - 4, cap):
+                plan = plan_issue(lot, spent, STRAT)
+                dec = decide_strategy(
+                    "active_risk_paced", lot, CFG[lot], "2026999", history,
+                    StrategyRiskState(month_spent_rmb=spent), STRAT,
+                )
+                self.assertEqual(dec.cost_rmb, plan["recommended_budget_rmb"], (lot, spent))
+                self.assertEqual(dec.action_mode, plan["mode"], (lot, spent))
 
-        d_pl = check_budget_guard(
-            "pl3", cost_rmb=6, multiplier=1, consecutive_misses=1, month_loss_rmb=140,
-            lottery_cfg=CFG["pl3"], strategy_cfg=STRAT, target_month="2026-12",
-        )
-        self.assertEqual(d_pl["action_plan"]["mode"], "DOWNSHIFT")
-        self.assertEqual(d_pl["action_plan"]["recommended_play_id"], "pl3_zu6_light")
+    def test_month_spend_counts_only_settled_prelocked_snapshots(self) -> None:
+        def snap(issue, locked, cost):
+            return {"target_issue": issue, "locked_at_utc": locked,
+                    "strategies": {"action_plan": {"recommended_budget_rmb": cost}}}
 
-        # 3. Pause at 8 misses or monthly stop loss
-        p_fc = check_budget_guard(
-            "fc3d", cost_rmb=8, multiplier=1, consecutive_misses=8, month_loss_rmb=50,
-            lottery_cfg=CFG["fc3d"], strategy_cfg=STRAT, target_month="2026-12",
-        )
-        self.assertEqual(p_fc["action_plan"]["mode"], "PAUSE")
-        self.assertEqual(p_fc["action_plan"]["recommended_budget_rmb"], 0)
-        self.assertIsNone(p_fc["action_plan"]["recommended_play_id"])
+        dates = {"1": "2026-11-30", "2": "2026-12-01", "3": "2026-12-02", "4": "2026-12-03"}
+        snaps = [
+            snap("1", "2026-11-29T14:00:00Z", 20),   # 上月
+            snap("2", "2026-11-30T14:00:00Z", 20),
+            snap("3", "2026-12-02T14:00:00Z", 20),   # 北京时间开奖后才锁，不计
+            snap("4", "2026-12-02T14:00:00Z", 6),
+            snap("5", "2026-12-03T14:00:00Z", 20),   # 尚未开奖
+            {"target_issue": "4", "locked_at_utc": "2026-12-02T14:00:00Z", "strategies": {}},
+        ]
+        self.assertEqual(month_spent_from_snapshots(snaps, dates, "2026-12"), 26)
 
-        # 4. Promo boost when not paused
-        pr = check_budget_guard(
-            "fc3d", cost_rmb=8, multiplier=1, consecutive_misses=4, month_loss_rmb=20,
-            lottery_cfg=CFG["fc3d"], strategy_cfg=STRAT, target_month="2026-12",
-            promo_active=True, promo_best_play_id="zu6",
+    def test_budget_guard_pause_is_blocked_and_promo_respects_single_cap(self) -> None:
+        cap = monthly_cap(STRAT, "fc3d")
+        res = check_budget_guard("fc3d", month_spent_rmb=cap, lottery_cfg=CFG["fc3d"], strategy_cfg=STRAT, target_month="2026-12")
+        self.assertFalse(res["allowed"])
+        self.assertEqual(res["status"], "BLOCKED")
+        self.assertEqual(res["action_plan"]["mode"], "PAUSE")
+
+        tiny_cap = {**STRAT, "single_issue_budget_cap_rmb": 2}
+        self.assertEqual(plan_issue("fc3d", 0, tiny_cap, promo_active=True)["mode"], "PAUSE")
+
+        bad_snap = {
+            "target_issue": "2",
+            "locked_at_utc": "2026-11-30T14:00:00Z",
+            "sha256": "deadbeef",
+            "strategies": {"action_plan": {"recommended_budget_rmb": 20}},
+        }
+        self.assertEqual(month_spent_from_snapshots([bad_snap], {"2": "2026-12-01"}, "2026-12"), 0)
+
+    def test_next_draw_date_rolls_month_and_skips_holidays(self) -> None:
+        self.assertEqual(next_draw_date("2026-12-31"), "2027-01-01")
+        self.assertEqual(
+            next_draw_date("2027-02-04", STRAT["official_holiday_windows"]), "2027-02-15"
         )
-        self.assertEqual(pr["action_plan"]["mode"], "PROMO_BOOST")
-        self.assertEqual(pr["action_plan"]["recommended_play_id"], "zu6")
 
     def test_recommender_outputs_structural_plays_without_breaking_core_five(self) -> None:
-        fc_draws = load_draws(ROOT_DIR, "fc3d")
+        fc_draws = load_draws(FIXTURE_ROOT, "fc3d")
         rec_fc = generate_recommendations(
             "fc3d", "2026335", fc_draws, RecommenderParams(), fc3d_hezhi_prizes=CFG["fc3d"]["hezhi_prizes_rmb"]
         )
@@ -111,7 +143,7 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
         self.assertAlmostEqual(sp["fc3d_guess1d_3"]["theoretical_hit_prob"], 0.657, places=4)
         self.assertEqual(len(sp["fc3d_guess1d_3"]["digits"]), 3)
 
-        pl_draws = load_draws(ROOT_DIR, "pl3")
+        pl_draws = load_draws(FIXTURE_ROOT, "pl3")
         rec_pl = generate_recommendations("pl3", "2026335", pl_draws, RecommenderParams())
         self.assertIn("pl3_zu6_light", rec_pl["structural_plays"])
         self.assertIn("pl3_zu6_quad", rec_pl["structural_plays"])
@@ -176,7 +208,7 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
 
 class TestTask4StrategyArena(unittest.TestCase):
     def test_arena_zero_look_ahead_invariance(self) -> None:
-        draws = load_draws(ROOT_DIR, "fc3d")[-60:]
+        draws = load_draws(FIXTURE_ROOT, "fc3d")[-60:]
         mutated = draws[:-10] + [
             DrawRecord(
                 lottery="fc3d", issue=d.issue, draw_date=d.draw_date,
@@ -191,44 +223,35 @@ class TestTask4StrategyArena(unittest.TestCase):
             d2 = decide_strategy(sid, "fc3d", CFG["fc3d"], draws[-10].issue, mutated[:-10], StrategyRiskState(), STRAT)
             self.assertEqual(d1, d2)
 
-    def test_arena_active_risk_state_machine_pause_cooldown_and_month_rollover(self) -> None:
-        # 构造连续开 000 的序列：和数 12-15 与 猜1D(不含0) 均未中
-        # 使得 active_risk_paced 在第4期净亏切 DOWNSHIFT，第8期净亏切 PAUSE 停3期，冷却后先回 DOWNSHIFT
+    def test_arena_spend_cap_pauses_then_resumes_next_month(self) -> None:
         hist = [_draw(f"202600{i}", "2026-11-01", digits=(1, 2, 3)) for i in range(1, 10)]
-        # 加入历史保证 0 不在前几位 (让猜1D 3码不含0，仅用于下方局部测试)
         all_miss = [_draw(f"20261{i:02d}", f"2026-12-{i+1:02d}", digits=(0, 0, 0)) for i in range(15)]
-        # 追加跨月期号 2027-01-01
         all_miss.append(_draw("2027001", "2027-01-01", digits=(0, 0, 0)))
 
-        arena = run_strategy_arena("fc3d", hist + all_miss, CFG["fc3d"], STRAT, windows=(16,), min_warmup=len(hist))
-        win = arena["windows"]["16"]
-        st = win["strategy_summaries"]["active_risk_paced"]
-        self.assertGreaterEqual(st["paused_days"], 3)
-        self.assertGreaterEqual(st["downshift_days"], 4)
-        self.assertLess(st["total_cost_rmb"], 16 * 8)
+        capped = {**STRAT, "monthly_spend_cap_rmb": 100}
+        arena = run_strategy_arena("fc3d", hist + all_miss, CFG["fc3d"], capped, windows=(16,), min_warmup=len(hist))
+        st = arena["windows"]["16"]["strategy_summaries"]["active_risk_paced"]
+        # 12 月：12 期 8 元 + 1 期 4 元 = 100 元，之后停 2 期；1 月恢复 8 元
+        self.assertEqual(st["trim_days"], 1)
+        self.assertEqual(st["paused_days"], 2)
+        self.assertEqual(st["total_cost_rmb"], 108)
 
-        # 验证 guess_1d 部分返还（花6返2净亏4）计入连亏
-        dec_g1d = decide_strategy(
-            "structural_high_hit", "fc3d", CFG["fc3d"], "2026300", hist, StrategyRiskState(), STRAT
-        )
-        # 挑一个只中 1 码的开奖号（花6返2净亏4）
-        chosen_set = set(dec_g1d.selection["digits"])
-        hit_digit = dec_g1d.selection["digits"][0]
-        other = next(d for d in range(10) if d not in chosen_set)
-        partial_draw = _draw("2026300", "2026-12-01", digits=(hit_digit, other, other))
+        # 验证 guess_1d 部分返还（花6返2净亏4）
+        dec_g1d = SimpleNamespace(play_kind="fc3d_guess_1d", cost_rmb=6, selection={"digits": [1, 2, 3]})
+        partial_draw = _draw("2026300", "2026-12-01", digits=(1, 0, 0))
         hit, payout, net = settle_decision(dec_g1d, partial_draw, CFG["fc3d"])
         self.assertTrue(hit)
         self.assertEqual(payout, 2)
         self.assertLess(net, 0)
 
     def test_arena_edge_cases_short_history_and_all_paused(self) -> None:
-        short = load_draws(ROOT_DIR, "pl3")[-40:]
+        short = load_draws(FIXTURE_ROOT, "pl3")[-40:]
         res = run_strategy_arena("pl3", short, CFG["pl3"], STRAT, windows=(30, 100, 300))
         self.assertIn("30", res["windows"])
         self.assertEqual(res["windows"]["300"]["eval_days"], 10)  # 40 - 30 = 10
 
-        # 全期因月度止损停手 (monthly_stop_loss_rmb = 0)
-        zero_stop = {**STRAT, "monthly_stop_loss_rmb": 0}
+        # 上限为 0 时全期停手
+        zero_stop = {**STRAT, "monthly_spend_cap_rmb": 0}
         paused_res = run_strategy_arena("pl3", short, CFG["pl3"], zero_stop, windows=(10,))
         st = paused_res["windows"]["10"]["strategy_summaries"]["active_risk_paced"]
         self.assertEqual(st["active_days"], 0)
@@ -238,12 +261,11 @@ class TestTask4StrategyArena(unittest.TestCase):
         self.assertEqual(st["vs_random_p_value"], 1.0)
 
     def test_arena_fc3d_structural_strategies_reduce_theoretical_loss_and_boost_hit(self) -> None:
-        draws = load_draws(ROOT_DIR, "fc3d")
+        draws = load_draws(FIXTURE_ROOT, "fc3d")
         res = run_strategy_arena("fc3d", draws, CFG["fc3d"], STRAT, windows=(30, 100, 300))
         w100 = res["windows"]["100"]["strategy_summaries"]
         self.assertLessEqual(w100["structural_min_loss"]["theoretical_loss_rate"], 0.453)
         self.assertGreater(w100["model_zu6_s75"]["theoretical_loss_rate"], 0.48)
-        self.assertGreaterEqual(w100["structural_high_hit"]["theoretical_hit_prob"], 0.27)
         self.assertLess(w100["active_risk_paced"]["total_cost_rmb"], w100["model_zu6_s75"]["total_cost_rmb"])
         self.assertIn("equity_curve", res["windows"]["100"])
         self.assertEqual(len(res["windows"]["100"]["equity_curve"]), 100)
@@ -254,7 +276,7 @@ class TestTask5SiteBundleWiring(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
-            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            shutil.copytree(FIXTURE_ROOT / "data", tmp_root / "data")
             # 动态追加下一期模拟开奖，触发生成全新锁盘快照（不硬编码期号，避免真实开奖同步后期号重复）
             for lot in ("pl3", "fc3d"):
                 cur_draws = load_draws(tmp_root, lot)
@@ -267,11 +289,11 @@ class TestTask5SiteBundleWiring(unittest.TestCase):
                     )
             out_path = build_site(tmp_root)
             payload = json.loads(out_path.read_text(encoding="utf-8"))
-            self.assertEqual(payload["version"], "0.8.0")
+            self.assertEqual(payload["version"], "0.9.0")
             self.assertIn("strategy_config", payload)
             sc = payload["strategy_config"]
             self.assertEqual(sc["single_issue_budget_cap_rmb"], 20)
-            self.assertIn("active_risk", sc)
+            self.assertEqual(sc["monthly_spend_cap_rmb"], {"pl3": 620, "fc3d": 248})
             self.assertIn("demo_promo_uplift", sc)
 
             for lot in ("pl3", "fc3d"):
@@ -330,16 +352,7 @@ class TestLaunchDateLedgerAccounting(unittest.TestCase):
         self.assertEqual(m["launch_issue"], "2026330")
         self.assertEqual(m["launch_date"], "2026-12-10")
 
-        guard = check_budget_guard(
-            "pl3", cost_rmb=20, multiplier=1,
-            consecutive_misses=int(m["consecutive_misses"]),
-            month_loss_rmb=int(m["month_loss_rmb"]),
-            lottery_cfg=CFG["pl3"], strategy_cfg=STRAT, target_month=str(m["target_month"]),
-            active_risk_cfg=STRAT["active_risk"],
-        )
-        self.assertEqual(guard["action_plan"]["mode"], "DOWNSHIFT")  # 绝不是 PAUSE
-
-        # 尚无任何真实锁盘时，回放亏损不触发风控亏损与连黑
+        # 尚无任何真实锁盘时，回放亏损不计入账本亏损与连黑
         no_locked = compute_monthly_budget_metrics(rows, reference_date_str="2026-12-09")
         self.assertEqual(no_locked["month_loss_rmb"], 0)
         self.assertEqual(no_locked["consecutive_misses"], 0)
@@ -356,7 +369,7 @@ class TestLaunchDateLedgerAccounting(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             shutil.copytree(ROOT_DIR / "config", tmp_root / "config")
-            draws = load_draws(ROOT_DIR, "pl3")[-40:]  # 含上线前与上线后共40期历史开奖
+            draws = load_draws(FIXTURE_ROOT, "pl3")[-40:]  # 含上线前与上线后共40期历史开奖
             launch_draw = draws[-3]  # 倒数第3期作为网站上线日第一期快照
             lock_decision_snapshot(
                 tmp_root,

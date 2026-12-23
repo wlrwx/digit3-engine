@@ -69,7 +69,7 @@ export function renderEquityChart(wf) {
     </svg>`);
 }
 
-/** 6 策略 Arena 累计净盈亏曲线 */
+/** 4 策略 Arena 累计净盈亏曲线 */
 export function renderArenaChart(arenaWin) {
   const curve = (arenaWin && arenaWin.equity_curve) || [];
   if (curve.length < 2) {
@@ -109,7 +109,7 @@ export function renderArenaChart(arenaWin) {
   });
 
   setHtml('arena-chart-svg', html`
-    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="6策略并行实测累计净盈亏曲线">
+    <svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="4策略并行实测累计净盈亏曲线">
       <line class="zero-line" x1="${M.left}" y1="${f(zeroY)}" x2="${W - M.right}" y2="${f(zeroY)}" />
       <text x="${M.left - 6}" y="${f(M.top + 8)}" text-anchor="end">${Math.round(maxY)}元</text>
       <text x="${M.left - 6}" y="${f(zeroY + 4)}" text-anchor="end">0元</text>
@@ -120,7 +120,7 @@ export function renderArenaChart(arenaWin) {
     </svg>`);
 }
 
-/** 本金扇形图：5%~95% / 25%~75% 分位带 + 中位数 + 均值 + 可选主动风控中位线 */
+/** 本金扇形图：5%~95% / 25%~75% 分位带 + 中位数 + 均值 + 可选月度上限中位线 */
 export function renderFanChart(targetId, sim, bankroll, guardedSim = null) {
   const { xs, bands } = sim;
   const FW = 760, FH = 220;

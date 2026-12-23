@@ -16,6 +16,7 @@ from engine.prediction.stats import (
     compute_uniform_prior,
     summarize_recent_morphology,
 )
+from engine.review.advice import build_advice_ledger, resolve_pick
 from engine.review.archive import build_forecast_archive
 from engine.review.ledger import (
     compute_monthly_budget_metrics,
@@ -29,15 +30,19 @@ from engine.sources.draw_loader import (
     predict_next_issue,
 )
 from engine.strategy.budget_guard import (
-    DEFAULT_ACTIVE_RISK,
     check_budget_guard,
     load_strategy_config,
+    month_spent_from_snapshots,
+    monthly_cap,
+    next_draw_date,
 )
 from engine.strategy.exact_portfolio import (
     build_portfolio_optimizer,
     compute_promo_thresholds,
+    enumerate_hezhi_pack,
 )
 from engine.strategy.play_templates import compute_variance_profiles, list_all_templates
+from engine.strategy.prizes import promo_uplift_for_draw
 from engine.strategy.rtp_table import build_rtp_table
 
 BEIJING_TZ = timezone(timedelta(hours=8))
@@ -145,24 +150,26 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
     ledger_by_play = summarize_ledger_by_play(ledger_rows)
     primary_play_summary = ledger_by_play["zu6"]
 
+    # 账本口径（上线以来的锁盘记录数等），仅用于展示，不参与停手判断
     budget_metrics = compute_monthly_budget_metrics(
         ledger_rows,
         reference_date_str=draws[-1].draw_date if draws else None,
         primary_play_id="zu6",
     )
-    # 传入主力参考玩法（组六）的实际单期成本，而非预算上限——否则该检查永远通过
-    primary_cost_rmb = int(next_forecast["plays"]["zu6"]["cost_rmb"])
+    target_date = next_draw_date(draws[-1].draw_date, strategy_cfg.get("official_holiday_windows"))
+    target_month = target_date[:7]
+    snapshots = list_snapshots(root_dir, lottery)
+    month_spent = month_spent_from_snapshots(
+        snapshots,
+        {d.issue: d.draw_date for d in draws},
+        target_month,
+    )
     budget_check = check_budget_guard(
         lottery=lottery,
-        cost_rmb=primary_cost_rmb,
-        multiplier=1,
-        consecutive_misses=int(budget_metrics["consecutive_misses"]),
-        month_loss_rmb=int(budget_metrics["month_loss_rmb"]),
+        month_spent_rmb=month_spent,
         lottery_cfg=cfg,
         strategy_cfg=strategy_cfg,
-        target_month=str(budget_metrics["target_month"]),
-        reference_strategy=str(budget_metrics["reference_strategy"]),
-        active_risk_cfg=strategy_cfg.get("active_risk"),
+        target_month=target_month,
         promo_active=bool(promo_cfg.get("enabled")),
     )
 
@@ -192,6 +199,39 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             "action_plan": budget_check["action_plan"],
         },
     )
+
+    # 页面展示的建议必须等于开奖前锁进快照的那一份（花费也按它累计）
+    locked_plan = (snapshot.get("strategies") or {}).get("action_plan")
+    if locked_plan:
+        budget_check["action_plan"] = locked_plan
+    plan = budget_check["action_plan"]
+    pick = resolve_pick(snapshot.get("strategies") or {}, plan.get("recommended_play_id"))
+    cost = int(plan.get("recommended_budget_rmb") or 0)
+    today = {
+        "issue": next_issue,
+        "draw_date": target_date,
+        "mode": plan.get("mode"),
+        "legacy_rule": plan.get("rule") != "spend_cap",
+        "reason": plan.get("reason"),
+        "cost_rmb": cost,
+        "pick": None,
+    }
+    if pick and cost:
+        uplift = promo_uplift_for_draw(promo_cfg, next_issue, bool(promo_cfg.get("enabled")))
+        if pick["kind"] == "zu6":
+            zu6_prize = 173 + int(uplift.get("zu6", 0))
+            hit_prob = len(pick["labels"]) * 6 / 1000
+            rtp = len(pick["labels"]) * 6 * zu6_prize / 1000 / cost
+        else:
+            hz = enumerate_hezhi_pack(tuple(pick["selection"]["sums"]), cfg["hezhi_prizes_rmb"], uplift=uplift)
+            hit_prob, rtp = hz["hit_prob"], hz["rtp"]
+        today["pick"] = {
+            "name": pick["name"],
+            "labels": pick["labels"],
+            "hit_prob": round(hit_prob, 4),
+            "loss_rate": round(1 - rtp, 4),
+            "expected_loss_rmb": round(cost * (1 - rtp), 2),
+        }
 
     recent_draws_enriched = []
     for d in reversed(draws[-20:]):
@@ -272,6 +312,8 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
             budget_cap_rmb=int(params.budget_cap_rmb),
         ),
         "budget_guard": budget_check,
+        "today": today,
+        "advice_ledger": build_advice_ledger(lottery, snapshots, draws, cfg, promo_cfg),
         "randomness_baseline": run_randomness_baseline([d.digits for d in draws]),
         "experiments": run_all_experiments(lottery, draws, min_samples=200),
         "locked_snapshot": snapshot,
@@ -307,7 +349,6 @@ def build_site(root_dir: Path) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     strategy_cfg = load_strategy_config(root_dir)
     promo_cfg = strategy_cfg.get("bonus_promo") or {}
-    active_risk = {**DEFAULT_ACTIVE_RISK, **(strategy_cfg.get("active_risk") or {})}
     demo_uplift = promo_cfg.get("demo_uplift_rmb") or {
         "zhixuan": 100,
         "zu3": 40,
@@ -317,17 +358,13 @@ def build_site(root_dir: Path) -> Path:
     }
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.8.0",
+        "version": "0.9.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "strategy_config": {
             "single_issue_budget_cap_rmb": int(strategy_cfg.get("single_issue_budget_cap_rmb", 20)),
-            "monthly_stop_loss_rmb": int(strategy_cfg.get("monthly_stop_loss_rmb", 200)),
-            "max_consecutive_miss_circuit_breaker": int(
-                strategy_cfg.get("max_consecutive_miss_circuit_breaker", 8)
-            ),
+            "monthly_spend_cap_rmb": {lot: monthly_cap(strategy_cfg, lot) for lot in ("pl3", "fc3d")},
             "allow_martingale": bool(strategy_cfg.get("allow_martingale", False)),
-            "active_risk": active_risk,
             "demo_promo_uplift": demo_uplift,
         },
         "lotteries": {

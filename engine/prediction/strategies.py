@@ -1,12 +1,10 @@
-"""可插拔多策略统一协议与内置 6 套策略实现（Zero Look-Ahead）。
+"""可插拔多策略统一协议与内置 4 套策略实现（Zero Look-Ahead）。
 
 内置策略：
 1. uniform_zu6_baseline : 确定性无偏均匀基准（5码组六，10注/20元）
 2. model_zu6_s75        : 原默认模型（prior_shrinkage=0.75，5码组六 10注/20元）
-3. model_zu6_s90        : 强收缩保守模型（prior_shrinkage=0.90，5码组六 10注/20元）
-4. structural_min_loss  : 结构最低亏损策略（FC3D 和数 12+15 4元 / PL3 轻仓3注6元 + 派奖自动切换）
-5. structural_high_hit  : 高命中稳健策略（FC3D 猜1D 3码6元→降档1码2元 / PL3 组六10注→降档3注）
-6. active_risk_paced    : 主动风控节奏策略（正常/降档/熔断休战冷却/跨月恢复/派奖升档）
+3. structural_min_loss  : 结构最低亏损策略（FC3D 和数 12+15 4元 / PL3 轻仓3注6元 + 派奖自动切换）
+4. active_risk_paced    : 月度花费上限策略（与实盘建议同一规则：常规/收尾/停手/次月恢复）
 """
 
 import hashlib
@@ -17,9 +15,8 @@ from typing import Dict, List, Optional, Tuple
 from engine.prediction.morphology import combo_group_type, combo_sum, filter_combos
 from engine.prediction.recommender import RecommenderParams, _score_digits_by_position
 from engine.sources.draw_loader import DrawRecord
-from engine.strategy.budget_guard import DEFAULT_ACTIVE_RISK
+from engine.strategy.budget_guard import plan_issue
 from engine.strategy.exact_portfolio import (
-    enumerate_guess_1d_pack,
     enumerate_hezhi_pack,
     evaluate_pmf,
 )
@@ -28,19 +25,15 @@ from engine.strategy.prizes import effective_prize, promo_uplift_for_draw
 ALL_STRATEGY_IDS = (
     "uniform_zu6_baseline",
     "model_zu6_s75",
-    "model_zu6_s90",
     "structural_min_loss",
-    "structural_high_hit",
     "active_risk_paced",
 )
 
 STRATEGY_META: Dict[str, dict] = {
     "uniform_zu6_baseline": {"name": "均匀基线 (5码组六)", "color": "#94a3b8", "dashed": True},
     "model_zu6_s75": {"name": "默认模型 (收缩 0.75)", "color": "#4f8cff", "dashed": False},
-    "model_zu6_s90": {"name": "强收缩模型 (收缩 0.90)", "color": "#38bdf8", "dashed": False},
     "structural_min_loss": {"name": "结构最低亏损 (Min-Loss)", "color": "#22c55e", "dashed": False},
-    "structural_high_hit": {"name": "高命中覆盖 (High-Hit)", "color": "#f59e0b", "dashed": False},
-    "active_risk_paced": {"name": "主动风控节奏 (Active-Risk)", "color": "#a855f7", "dashed": False},
+    "active_risk_paced": {"name": "月度花费上限 (Spend-Cap)", "color": "#a855f7", "dashed": False},
 }
 
 # PL3 轻仓过滤池固定不变，模块加载时计算一次
@@ -73,10 +66,7 @@ class StrategyDecision:
 @dataclass
 class StrategyRiskState:
     month: str = ""
-    month_loss_rmb: int = 0
-    consecutive_misses: int = 0
-    cooldown_left: int = 0
-    downshift_probe: bool = False
+    month_spent_rmb: int = 0
 
 
 def _zu6_pmf(tickets: int, prize: int) -> List[dict]:
@@ -172,27 +162,16 @@ def decide_strategy(
 
     scfg = strategy_cfg or {}
     cap = int(scfg.get("single_issue_budget_cap_rmb", 20))
-    stop_loss = int(scfg.get("monthly_stop_loss_rmb", 200))
-    cb = int(scfg.get("max_consecutive_miss_circuit_breaker", 8))
-    risk_cfg = {**DEFAULT_ACTIVE_RISK, **(scfg.get("active_risk") or {})}
-    downshift_miss = int(risk_cfg["downshift_miss_threshold"])
-    pause_on_cb = bool(risk_cfg["pause_on_circuit_breaker"])
-    promo_auto = bool(risk_cfg["promo_auto_switch"])
+    promo_auto = bool(scfg.get("promo_auto_switch", True))
     promo_cfg = scfg.get("bonus_promo") or {}
     uplift = promo_uplift_for_draw(promo_cfg, target_issue, is_promo)
 
     scores = precomputed_scores or {}
     if "s75" not in scores:
         scores["s75"] = _score_digits_by_position(history, RecommenderParams(prior_shrinkage=0.75))
-    if "s90" not in scores:
-        scores["s90"] = _score_digits_by_position(history, RecommenderParams(prior_shrinkage=0.90))
-
     pos75, ov75 = scores["s75"]
-    _, ov90 = scores["s90"]
     ranked75 = sorted(range(10), key=lambda d: (-ov75[d], d))
-    ranked90 = sorted(range(10), key=lambda d: (-ov90[d], d))
     hz_map = lottery_cfg.get("hezhi_prizes_rmb") or {"12": 15, "13": 14, "14": 14, "15": 15}
-    prizes_map = lottery_cfg.get("prizes_rmb") or {}
 
     if strategy_id == "uniform_zu6_baseline":
         digits = _uniform_five_digits(lottery, target_issue)
@@ -204,16 +183,15 @@ def decide_strategy(
             pmf, m["hit_prob"], m["profit_prob"], m["rtp"], "NORMAL", "纯均匀随机 5 码组六基准",
         )
 
-    if strategy_id in ("model_zu6_s75", "model_zu6_s90"):
-        rk = ranked75 if strategy_id == "model_zu6_s75" else ranked90
-        base5 = sorted(rk[:5])
+    if strategy_id == "model_zu6_s75":
+        base5 = sorted(ranked75[:5])
         nums = ["".join(str(x) for x in c) for c in combinations(base5, 3)]
         pmf = _zu6_pmf(len(nums), 173 + int(uplift.get("zu6", 0)))
         m = evaluate_pmf(pmf, len(nums) * 2)
         return StrategyDecision(
             strategy_id, "zu6", len(nums), m["cost_rmb"], {"numbers": nums},
             pmf, m["hit_prob"], m["profit_prob"], m["rtp"], "NORMAL",
-            f"收缩比 {0.75 if strategy_id == 'model_zu6_s75' else 0.90} 5码组六",
+            "收缩比 0.75 5码组六",
         )
 
     if strategy_id == "structural_min_loss":
@@ -235,81 +213,32 @@ def decide_strategy(
             "NORMAL", "PL3 轻仓组六 3 注（6元）压低绝对失血",
         )
 
-    if strategy_id == "structural_high_hit":
-        is_down = risk_state.consecutive_misses >= downshift_miss
-        mode = "DOWNSHIFT" if is_down else "NORMAL"
-        if lottery == "fc3d":
-            k = 1 if is_down else 3
-            chosen = sorted(ranked75[:k])
-            m = enumerate_guess_1d_pack(k, prizes_map, uplift=uplift, digits=chosen)
-            return StrategyDecision(
-                strategy_id, "fc3d_guess_1d", k, m["cost_rmb"], {"digits": chosen},
-                m["payout_pmf"], m["hit_prob"], m["profit_prob"], m["rtp"],
-                mode, f"3D 猜1D {k}码覆盖（{'连亏降档' if is_down else '高命中 65.7%'}）",
-            )
-        cnt = 3 if is_down else 10
-        nums = _pick_top_zu6_numbers(pos75, 3) if is_down else [
-            "".join(str(x) for x in c) for c in combinations(sorted(ranked75[:5]), 3)
-        ]
-        pmf = _zu6_pmf(len(nums), 173 + int(uplift.get("zu6", 0)))
-        m = evaluate_pmf(pmf, len(nums) * 2)
-        return StrategyDecision(
-            strategy_id, "zu6", len(nums), m["cost_rmb"], {"numbers": nums},
-            pmf, m["hit_prob"], m["profit_prob"], m["rtp"],
-            mode, f"PL3 组六 {cnt}注覆盖",
-        )
-
-    # 6. active_risk_paced：完整主动风控状态机
-    if (
-        risk_state.cooldown_left > 0
-        or risk_state.month_loss_rmb >= stop_loss
-        or (risk_state.consecutive_misses >= cb and pause_on_cb)
-    ):
+    # 4. active_risk_paced：与实盘建议共用 plan_issue
+    promo_on = is_promo and promo_auto and any(uplift.values())
+    plan = plan_issue(lottery, risk_state.month_spent_rmb, scfg, promo_active=promo_on)
+    mode = str(plan["mode"])
+    if mode == "PAUSE":
         return StrategyDecision(
             strategy_id, "pause", 0, 0, {}, [{"payout": 0, "prob": 1.0, "tier": None}],
-            0.0, 0.0, 0.0, "PAUSE", "触发月度止损或连黑熔断冷却，休战保护本金",
+            0.0, 0.0, 0.0, "PAUSE", str(plan["reason"]),
         )
-
-    if is_promo and promo_auto and any(uplift.values()):
-        return _best_promo_decision(strategy_id, lottery, lottery_cfg, ov75, pos75, cap, uplift)
-
-    is_down = (
-        risk_state.downshift_probe
-        or risk_state.consecutive_misses >= downshift_miss
-        or risk_state.month_loss_rmb >= int(stop_loss * 0.7)
-    )
-    if is_down:
-        if lottery == "fc3d":
-            m = enumerate_hezhi_pack((12, 15), hz_map, uplift=uplift)
-            return StrategyDecision(
-                strategy_id, "fc3d_hezhi_sums", 2, m["cost_rmb"], {"sums": [12, 15]},
-                m["payout_pmf"], m["hit_prob"], m["profit_prob"], m["rtp"],
-                "DOWNSHIFT", "主动降档：3D 切和数 12+15（4元）",
-            )
+    play_id = plan["recommended_play_id"]
+    if play_id in ("fc3d_hezhi_quad", "fc3d_hezhi_opt"):
+        sums = (12, 13, 14, 15) if play_id == "fc3d_hezhi_quad" else (12, 15)
+        m = enumerate_hezhi_pack(sums, hz_map, uplift=uplift)
+        return StrategyDecision(
+            strategy_id, "fc3d_hezhi_sums", len(sums), m["cost_rmb"], {"sums": list(sums)},
+            m["payout_pmf"], m["hit_prob"], m["profit_prob"], m["rtp"], mode, str(plan["reason"]),
+        )
+    if play_id == "pl3_zu6_light":
         nums = _pick_top_zu6_numbers(pos75, 3)
-        pmf = _zu6_pmf(len(nums), 173 + int(uplift.get("zu6", 0)))
-        m = evaluate_pmf(pmf, len(nums) * 2)
-        return StrategyDecision(
-            strategy_id, "zu6", len(nums), m["cost_rmb"], {"numbers": nums},
-            pmf, m["hit_prob"], m["profit_prob"], m["rtp"],
-            "DOWNSHIFT", "主动降档：PL3 切轻仓组六 3 注（6元）",
-        )
-
-    # NORMAL
-    if lottery == "fc3d":
-        m = enumerate_hezhi_pack((12, 13, 14, 15), hz_map, uplift=uplift)
-        return StrategyDecision(
-            strategy_id, "fc3d_hezhi_sums", 4, m["cost_rmb"], {"sums": [12, 13, 14, 15]},
-            m["payout_pmf"], m["hit_prob"], m["profit_prob"], m["rtp"],
-            "NORMAL", "常规期：3D 官方和数 12–15 四点（8元）",
-        )
-    nums = ["".join(str(x) for x in c) for c in combinations(sorted(ranked75[:5]), 3)]
+    else:
+        nums = ["".join(str(x) for x in c) for c in combinations(sorted(ranked75[:5]), 3)]
     pmf = _zu6_pmf(len(nums), 173 + int(uplift.get("zu6", 0)))
     m = evaluate_pmf(pmf, len(nums) * 2)
     return StrategyDecision(
         strategy_id, "zu6", len(nums), m["cost_rmb"], {"numbers": nums},
-        pmf, m["hit_prob"], m["profit_prob"], m["rtp"],
-        "NORMAL", "常规期：PL3 10选5 组六复式（20元）",
+        pmf, m["hit_prob"], m["profit_prob"], m["rtp"], mode, str(plan["reason"]),
     )
 
 
@@ -356,34 +285,6 @@ def settle_decision(
     return payout > 0, payout, payout - decision.cost_rmb
 
 
-def advance_risk_state(
-    state: StrategyRiskState,
-    decision: StrategyDecision,
-    net_rmb: int,
-    strategy_cfg: Optional[dict] = None,
-) -> StrategyRiskState:
-    """根据当期结算净盈亏更新连亏计数、冷却倒计时与月度累计亏损（miss 定义为 net < 0）。"""
-    scfg = strategy_cfg or {}
-    cb = int(scfg.get("max_consecutive_miss_circuit_breaker", 8))
-    risk_cfg = {**DEFAULT_ACTIVE_RISK, **(scfg.get("active_risk") or {})}
-    pause_on_cb = bool(risk_cfg["pause_on_circuit_breaker"])
-    cooldown_len = int(risk_cfg["pause_cooldown_periods"])
-
-    nxt = replace(state)
-    if decision.action_mode == "PAUSE":
-        if nxt.cooldown_left > 0:
-            nxt.cooldown_left -= 1
-            if nxt.cooldown_left == 0:
-                nxt.consecutive_misses = 0
-                nxt.downshift_probe = True
-        return nxt
-
-    nxt.month_loss_rmb = max(0, nxt.month_loss_rmb - net_rmb)
-    if net_rmb < 0:
-        nxt.consecutive_misses += 1
-        if nxt.consecutive_misses >= cb and pause_on_cb:
-            nxt.cooldown_left = cooldown_len
-    else:
-        nxt.consecutive_misses = 0
-        nxt.downshift_probe = False
-    return nxt
+def advance_risk_state(state: StrategyRiskState, decision: StrategyDecision) -> StrategyRiskState:
+    """累加本期花费（跨月清零由调用方处理）。"""
+    return replace(state, month_spent_rmb=state.month_spent_rmb + decision.cost_rmb)

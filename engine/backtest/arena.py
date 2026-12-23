@@ -40,7 +40,7 @@ def _run_window(
             "dashed": STRATEGY_META[sid]["dashed"],
             "active_days": 0,
             "paused_days": 0,
-            "downshift_days": 0,
+            "trim_days": 0,
             "hits": 0,
             "profit_days": 0,
             "total_cost_rmb": 0,
@@ -68,7 +68,6 @@ def _run_window(
         if idx not in score_cache:
             score_cache[idx] = {
                 "s75": _score_digits_by_position(history, RecommenderParams(prior_shrinkage=0.75)),
-                "s90": _score_digits_by_position(history, RecommenderParams(prior_shrinkage=0.90)),
             }
 
         point_net: Dict[str, int] = {}
@@ -76,7 +75,7 @@ def _run_window(
             st = states[sid]
             if draw_month and st.month != draw_month:
                 st.month = draw_month
-                st.month_loss_rmb = 0
+                st.month_spent_rmb = 0
 
             dec = decide_strategy(
                 sid,
@@ -90,15 +89,15 @@ def _run_window(
                 precomputed_scores=score_cache[idx],
             )
             hit, payout, net = settle_decision(dec, actual, lottery_cfg, promo_cfg=promo_cfg)
-            states[sid] = advance_risk_state(st, dec, net, strategy_cfg=strategy_cfg)
+            states[sid] = advance_risk_state(st, dec)
 
             item = agg[sid]
             if dec.action_mode == "PAUSE":
                 item["paused_days"] += 1
             else:
                 item["active_days"] += 1
-                if dec.action_mode == "DOWNSHIFT":
-                    item["downshift_days"] += 1
+                if dec.action_mode == "TRIM":
+                    item["trim_days"] += 1
                 item["hits"] += int(hit)
                 if net > 0:
                     item["profit_days"] += 1
@@ -154,7 +153,7 @@ def _run_window(
             "total_days": eval_days,
             "active_days": act,
             "paused_days": item["paused_days"],
-            "downshift_days": item["downshift_days"],
+            "trim_days": item["trim_days"],
             "hits": item["hits"],
             "hit_rate": round(item["hits"] / act, 4) if act > 0 else 0.0,
             "hit_rate_ci95": [ci_lo, ci_hi],
@@ -197,7 +196,7 @@ def run_strategy_arena(
     windows: Sequence[int] = (30, 100, 300),
     min_warmup: int = 30,
 ) -> dict:
-    """在多个滚动窗口上并行对比全部 6 套策略的严格无未来函数实测表现。"""
+    """在多个滚动窗口上并行对比全部 4 套策略的严格无未来函数实测表现。"""
     scfg = strategy_cfg or {}
     max_eval = max(1, len(draws) - min_warmup)
     score_cache: Dict[int, dict] = {}

@@ -1,15 +1,8 @@
 {
   "single_issue_budget_cap_rmb": 20,
-  "monthly_stop_loss_rmb": 200,
+  "monthly_spend_cap_rmb": {"pl3": 620, "fc3d": 248},
   "allow_martingale": false,
-  "max_consecutive_miss_circuit_breaker": 8,
-  "active_risk": {
-    "downshift_miss_threshold": 4,
-    "downshift_budget_rmb": 6,
-    "pause_on_circuit_breaker": true,
-    "pause_cooldown_periods": 3,
-    "promo_auto_switch": true
-  },
+  "promo_auto_switch": true,
   "official_holiday_windows": [
     {"label": "2026春节休市", "start": "2026-02-14", "end": "2026-02-23"},
     {"label": "2027春节休市", "start": "2027-02-05", "end": "2027-02-14"},

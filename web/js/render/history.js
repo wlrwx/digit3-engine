@@ -82,7 +82,7 @@ function experimentResult(e) {
     return `${e.subtests_count} 项卡方子检验 · Holm 通过 ${e.holm_hits_count ?? e.bonferroni_hits_count} 项 · 前后复现 ${e.replicated_hits_count} 项（最小 Holm p=${e.min_holm_p ?? e.min_p_value}，${e.min_p_subtest}）`;
   }
   if (e.net_roi !== undefined && e.max_consecutive_miss !== undefined) {
-    return `ROI ${pct(e.net_roi)} / 最大连黑 ${e.max_consecutive_miss} 期 / 熔断 ${e.circuit_breaker_hits || 0} 次`;
+    return `ROI ${pct(e.net_roi)} / 最大连黑 ${e.max_consecutive_miss} 期 / 连黑≥8 共 ${e.circuit_breaker_hits || 0} 次`;
   }
   if (e.first_half_rate !== undefined) {
     return `命中率 ${pct(e.hit_rate, 2)} (精确p=${e.two_sided_p_value}) · 前/后窗 ${pct(e.first_half_rate)}/${pct(e.second_half_rate)}`;

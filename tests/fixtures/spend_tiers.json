@@ -1,0 +1,10 @@
+[
+  {"spent": 0, "cap": 200, "normal": 20, "light": 6, "tier": "NORMAL"},
+  {"spent": 180, "cap": 200, "normal": 20, "light": 6, "tier": "NORMAL"},
+  {"spent": 181, "cap": 200, "normal": 20, "light": 6, "tier": "TRIM"},
+  {"spent": 194, "cap": 200, "normal": 20, "light": 6, "tier": "TRIM"},
+  {"spent": 195, "cap": 200, "normal": 20, "light": 6, "tier": "PAUSE"},
+  {"spent": 196, "cap": 200, "normal": 8, "light": 4, "tier": "TRIM"},
+  {"spent": 200, "cap": 200, "normal": 8, "light": 4, "tier": "PAUSE"},
+  {"spent": 0, "cap": 0, "normal": 8, "light": 4, "tier": "PAUSE"}
+]

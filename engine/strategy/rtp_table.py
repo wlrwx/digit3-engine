@@ -7,7 +7,7 @@
 这些差异是固定的、可验证的，但**所有玩法的长期期望仍然是负的**，没有任何选法能把它变成正。
 
 可信度分级（`verified` / `basis`）：
-- `config`：奖金取自 config 的官方奖金表，规则是单一、无歧义的枚举（直选/组三/组六/和数）。
+- `config`：奖金取自 config 的官方奖金表，规则是单一、无歧义的枚举（直选/组三/组六/和数/猜1D）。
 - `rule_text`：规则由 docs/RULES_REFERENCE.md 的文字描述解释而来，存在解释空间（如通选的"任两位"、
   拖拉机的方向、包选的单注成本）。解释以"返奖率与官方整体 53% 量级自洽"为旁证，上线前应对照官方规则确认。
 """
@@ -170,8 +170,8 @@ def build_rtp_table(lottery: str, lottery_cfg: dict) -> dict:
                    "选一个号码对应百位", play_type="1d", max_distinct_bets=10, overlap_mode="disjoint"),
             _entry("guess_1d", "猜1D",
                    lambda d: {1: int(prizes.get("guess_1d_1", 2)), 2: int(prizes.get("guess_1d_2", 12)),
-                              3: int(prizes.get("guess_1d_3", 230))}.get(d.count(5), 0), "rule_text",
-                   "号码在开奖号中出现 1/2/3 次分别中 2/12/230 元",
+                              3: int(prizes.get("guess_1d_3", 230))}.get(d.count(5), 0), "config",
+                   "已对照《中国福利彩票3D游戏规则》核实：猜中 1/2/3 位固定奖 2/12/230 元（实际开通以本省为准）",
                    play_type="guess_1d", max_distinct_bets=10, overlap_mode="overlapping",
                    tier_fn=lambda d: {1: "guess_1d_1", 2: "guess_1d_2", 3: "guess_1d_3"}.get(d.count(5))),
             _entry("2d", "2D（猜两位）",
