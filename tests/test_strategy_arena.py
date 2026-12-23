@@ -289,7 +289,7 @@ class TestTask5SiteBundleWiring(unittest.TestCase):
                     )
             out_path = build_site(tmp_root)
             payload = json.loads(out_path.read_text(encoding="utf-8"))
-            self.assertEqual(payload["version"], "0.8.0")
+            self.assertEqual(payload["version"], "0.9.0")
             self.assertIn("strategy_config", payload)
             sc = payload["strategy_config"]
             self.assertEqual(sc["single_issue_budget_cap_rmb"], 20)
