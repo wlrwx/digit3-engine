@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, Iterable, Optional
 
-from engine.integrity.lock_chain import lock_before_draw
+from engine.integrity.lock_chain import lock_before_draw, verify_snapshot_integrity
 
 # 缺省上限 = 常规档买满 31 天（pl3 20×31，fc3d 8×31），只在超出常规节奏时兜底
 DEFAULT_MONTHLY_SPEND_CAP_RMB = {"pl3": 620, "fc3d": 248}
@@ -19,6 +19,12 @@ DEFAULT_MONTHLY_SPEND_CAP_RMB = {"pl3": 620, "fc3d": 248}
 SPEND_TIERS = {
     "pl3": {"normal": ("zu6", 20), "light": ("pl3_zu6_light", 6)},
     "fc3d": {"normal": ("fc3d_hezhi_quad", 8), "light": ("fc3d_hezhi_opt", 4)},
+}
+PLAY_COSTS = {
+    "zu6": 20,
+    "pl3_zu6_light": 6,
+    "fc3d_hezhi_quad": 8,
+    "fc3d_hezhi_opt": 4,
 }
 
 
@@ -78,9 +84,15 @@ def plan_issue(
         promo_id, promo_cost = light_id, light_cost
     else:
         promo_id, promo_cost = normal_id, normal_cost
-    if promo_active and promo_auto and month_spent_rmb + promo_cost <= cap:
-        return plan("PROMO_BOOST", promo_cost, promo_best_play_id or promo_id,
-                    f"官方派奖期间切至加奖后高返奖玩法，禁止倍投；{used}。")
+    chosen_promo_id = promo_best_play_id or promo_id
+    chosen_promo_cost = PLAY_COSTS.get(chosen_promo_id, promo_cost)
+    if promo_active and promo_auto and chosen_promo_cost <= single_cap and month_spent_rmb + chosen_promo_cost <= cap:
+        return plan(
+            "PROMO_BOOST",
+            chosen_promo_cost,
+            chosen_promo_id,
+            f"官方派奖期间切至加奖后高返奖玩法，禁止倍投；{used}。",
+        )
 
     tier = pick_spend_tier(month_spent_rmb, cap, normal_cost, light_cost)
     if tier == "NORMAL" and light_cost <= single_cap:
@@ -104,6 +116,8 @@ def month_spent_from_snapshots(
     for snap in snapshots:
         draw_date = draw_dates_by_issue.get(str(snap.get("target_issue")), "")
         if not draw_date.startswith(target_month) or not lock_before_draw(snap, draw_date):
+            continue
+        if "sha256" in snap and not verify_snapshot_integrity(snap):
             continue
         strategies = snap.get("strategies")
         plan = strategies.get("action_plan") if isinstance(strategies, dict) else None
@@ -154,6 +168,15 @@ def check_budget_guard(
             f"本月({target_month})已花 {month_spent_rmb} 元，再投 {cost_rmb} 元将超过月度花费上限 {cap} 元"
         )
 
+    action_plan = plan_issue(
+        lottery, month_spent_rmb, strategy_cfg,
+        promo_active=promo_active, promo_best_play_id=promo_best_play_id,
+    )
+    if action_plan["mode"] == "PAUSE" and month_spent_rmb + cost_rmb <= cap:
+        reasons.append(
+            f"本月({target_month})已花 {month_spent_rmb} 元，余量不足轻仓档，已达月度花费上限 {cap} 元"
+        )
+
     allowed = not reasons
     return {
         "allowed": allowed,
@@ -164,8 +187,5 @@ def check_budget_guard(
         "target_month": target_month,
         "month_spent_rmb": month_spent_rmb,
         "monthly_spend_cap_rmb": cap,
-        "action_plan": plan_issue(
-            lottery, month_spent_rmb, strategy_cfg,
-            promo_active=promo_active, promo_best_play_id=promo_best_play_id,
-        ),
+        "action_plan": action_plan,
     }

@@ -42,6 +42,7 @@ from engine.strategy.exact_portfolio import (
     enumerate_hezhi_pack,
 )
 from engine.strategy.play_templates import compute_variance_profiles, list_all_templates
+from engine.strategy.prizes import promo_uplift_for_draw
 from engine.strategy.rtp_table import build_rtp_table
 
 BEIJING_TZ = timezone(timedelta(hours=8))
@@ -216,11 +217,13 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "pick": None,
     }
     if pick and cost:
+        uplift = promo_uplift_for_draw(promo_cfg, next_issue, bool(promo_cfg.get("enabled")))
         if pick["kind"] == "zu6":
+            zu6_prize = 173 + int(uplift.get("zu6", 0))
             hit_prob = len(pick["labels"]) * 6 / 1000
-            rtp = len(pick["labels"]) * 6 * 173 / 1000 / cost
+            rtp = len(pick["labels"]) * 6 * zu6_prize / 1000 / cost
         else:
-            hz = enumerate_hezhi_pack(tuple(pick["selection"]["sums"]), cfg["hezhi_prizes_rmb"])
+            hz = enumerate_hezhi_pack(tuple(pick["selection"]["sums"]), cfg["hezhi_prizes_rmb"], uplift=uplift)
             hit_prob, rtp = hz["hit_prob"], hz["rtp"]
         today["pick"] = {
             "name": pick["name"],

@@ -1,7 +1,7 @@
 import unittest
 
 from engine.integrity.lock_chain import compute_sha256
-from engine.review.advice import build_advice_ledger
+from engine.review.advice import build_advice_ledger, resolve_pick
 from engine.sources.draw_loader import DrawRecord
 
 STRATEGIES = {
@@ -44,6 +44,10 @@ class AdviceLedgerTest(unittest.TestCase):
         self.assertEqual(ledger["bought_count"], 2)
         self.assertEqual(ledger["total_cost_rmb"], 24)
         self.assertEqual(ledger["total_payout_rmb"], 173 + 15)
+
+    def test_resolve_pick_rejects_unknown_play_id(self) -> None:
+        self.assertIsNone(resolve_pick(STRATEGIES, "unknown_play"))
+        self.assertIsNone(resolve_pick({**STRATEGIES, "structural_plays": {"fc3d_guess1d_3": {"digits": [1, 2, 3]}}}, "fc3d_guess1d_3"))
 
 
 if __name__ == "__main__":

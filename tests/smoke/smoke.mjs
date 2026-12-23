@@ -40,9 +40,13 @@ for (const width of [1280, 390]) {
       const state = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
         bad: (document.querySelector('main').textContent.match(/.{0,20}\b(undefined|NaN)\b.{0,20}/) || [])[0],
+        emptyTables: [...document.querySelectorAll('main tbody')]
+          .filter((tb) => tb.offsetParent !== null && tb.id !== 'advice-tbody' && tb.rows.length === 0)
+          .map((tb) => tb.id || 'unnamed-tbody'),
       }));
       if (state.overflow) problems.push(`${name}: 横向溢出`);
       if (state.bad) problems.push(`${name}: 出现 ${state.bad}`);
+      if (state.emptyTables.length) problems.push(`${name}: 空表格 ${state.emptyTables.join(',')}`);
     }
   }
   await page.close();

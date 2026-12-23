@@ -34,11 +34,13 @@ def resolve_pick(strategies: dict, play_id: Optional[str]) -> Optional[Dict[str,
         if not sums:
             return None
         kind, selection, labels = "fc3d_hezhi_sums", {"sums": sums}, [f"和数 {x}" for x in sums]
-    else:
+    elif play_id in ("zu6", "pl3_zu6_light"):
         numbers = list(source.get("numbers") or [])
         if not numbers:
             return None
         kind, selection, labels = "zu6", {"numbers": numbers}, numbers
+    else:
+        return None
     return {
         "play_id": play_id,
         "name": PLAY_NAMES.get(play_id, play_id),

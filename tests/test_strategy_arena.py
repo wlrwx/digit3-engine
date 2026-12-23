@@ -31,6 +31,7 @@ from engine.sources.draw_loader import (
 )
 from engine.sources.fetcher import RawDrawCandidate, append_verified_draws
 from engine.strategy.budget_guard import (
+    check_budget_guard,
     load_strategy_config,
     month_spent_from_snapshots,
     monthly_cap,
@@ -103,6 +104,24 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
             {"target_issue": "4", "locked_at_utc": "2026-12-02T14:00:00Z", "strategies": {}},
         ]
         self.assertEqual(month_spent_from_snapshots(snaps, dates, "2026-12"), 26)
+
+    def test_budget_guard_pause_is_blocked_and_promo_respects_single_cap(self) -> None:
+        cap = monthly_cap(STRAT, "fc3d")
+        res = check_budget_guard("fc3d", month_spent_rmb=cap, lottery_cfg=CFG["fc3d"], strategy_cfg=STRAT, target_month="2026-12")
+        self.assertFalse(res["allowed"])
+        self.assertEqual(res["status"], "BLOCKED")
+        self.assertEqual(res["action_plan"]["mode"], "PAUSE")
+
+        tiny_cap = {**STRAT, "single_issue_budget_cap_rmb": 2}
+        self.assertEqual(plan_issue("fc3d", 0, tiny_cap, promo_active=True)["mode"], "PAUSE")
+
+        bad_snap = {
+            "target_issue": "2",
+            "locked_at_utc": "2026-11-30T14:00:00Z",
+            "sha256": "deadbeef",
+            "strategies": {"action_plan": {"recommended_budget_rmb": 20}},
+        }
+        self.assertEqual(month_spent_from_snapshots([bad_snap], {"2": "2026-12-01"}, "2026-12"), 0)
 
     def test_next_draw_date_rolls_month_and_skips_holidays(self) -> None:
         self.assertEqual(next_draw_date("2026-12-31"), "2027-01-01")
