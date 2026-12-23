@@ -21,6 +21,8 @@ from engine.selfcheck import run_selfcheck
 from engine.sources.draw_loader import load_draws
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# 依赖开奖数据的测试读固定样本，新开奖不会改变测试结果
+FIXTURE_ROOT = ROOT_DIR / "tests" / "fixtures" / "repo"
 PLAYS = {"plays": {"zu6": {"numbers": ["123"], "tickets_count": 1, "cost_rmb": 2}}}
 
 
@@ -112,7 +114,7 @@ class TestSelfcheckLockTiming(unittest.TestCase):
     def _fresh_root(self, tmp: str) -> Path:
         root = Path(tmp)
         shutil.copytree(ROOT_DIR / "config", root / "config")
-        shutil.copytree(ROOT_DIR / "data", root / "data")
+        shutil.copytree(FIXTURE_ROOT / "data", root / "data")
         for lot in ("pl3", "fc3d"):
             shutil.rmtree(root / "data" / lot / "snapshots", ignore_errors=True)
         return root

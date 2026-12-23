@@ -67,6 +67,8 @@ from engine.strategy.budget_guard import check_budget_guard, load_strategy_confi
 from engine.strategy.play_templates import compute_variance_profiles, evaluate_play_template
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# 依赖开奖数据的测试读固定样本，新开奖不会改变测试结果
+FIXTURE_ROOT = ROOT_DIR / "tests" / "fixtures" / "repo"
 
 
 def _copy_config_to_tmp(tmp_root: Path) -> None:
@@ -176,7 +178,7 @@ class TestDigit3Engine(unittest.TestCase):
     def test_five_play_recommendations_and_walk_forward(self) -> None:
         cfgs = load_lottery_configs(ROOT_DIR)
         for lot in ("pl3", "fc3d"):
-            draws = load_draws(ROOT_DIR, lot)
+            draws = load_draws(FIXTURE_ROOT, lot)
             hezhi_prizes = cfgs[lot].get("hezhi_prizes_rmb") if lot == "fc3d" else None
             rec = generate_recommendations(
                 lot, "2026251", draws, params=RecommenderParams(), fc3d_hezhi_prizes=hezhi_prizes
@@ -198,7 +200,6 @@ class TestDigit3Engine(unittest.TestCase):
             self.assertEqual(wf["eval_days"], 10)
             self.assertEqual(len(wf["daily_records"]), 10)
             self.assertEqual(len(wf["equity_curve"]), 10)
-            self.assertGreaterEqual(len(wf["tuning_suggestions"]), 4)
 
     def test_real_locked_snapshot_settlement_and_per_play_accounting(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -267,12 +268,12 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertTrue(cfgs["fc3d"]["has_trial_code"])
 
         res_bad = check_budget_guard(
-            "fc3d", cost_rmb=40, multiplier=2, consecutive_misses=9,
-            month_loss_rmb=220, lottery_cfg=cfgs["fc3d"], strategy_cfg=strat,
+            "fc3d", month_spent_rmb=240, cost_rmb=40, multiplier=51,
+            lottery_cfg=cfgs["fc3d"], strategy_cfg=strat,
             target_month="2026-12",
         )
         self.assertFalse(res_bad["allowed"])
-        self.assertEqual(res_bad["status"], "CIRCUIT_BREAKER_TRIGGERED")
+        self.assertEqual(res_bad["status"], "BLOCKED")
         self.assertGreaterEqual(len(res_bad["reasons"]), 4)
 
     def test_cross_verification_and_experiments_and_end_to_end_site_build(self) -> None:
@@ -285,7 +286,7 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertTrue(ok1)
         self.assertFalse(ok2)
 
-        draws_3d = load_draws(ROOT_DIR, "fc3d")
+        draws_3d = load_draws(FIXTURE_ROOT, "fc3d")
         exps = run_all_experiments("fc3d", draws_3d, min_samples=200)
         self.assertEqual(len(exps), 4)
         exp1 = run_exp01_trial_code(draws_3d, min_samples=200)
@@ -295,7 +296,7 @@ class TestDigit3Engine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             _copy_config_to_tmp(tmp_root)
-            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            shutil.copytree(FIXTURE_ROOT / "data", tmp_root / "data")
             # 删除旧账本以验证干净端到端重建
             for lot in ("pl3", "fc3d"):
                 lp = tmp_root / "data" / lot / "ledger.csv"
@@ -334,7 +335,7 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertEqual(binomial_quantile(100, 0.06, 0.05), 2)
 
     def test_walk_forward_reports_band_ci_and_verdict(self) -> None:
-        draws = load_draws(ROOT_DIR, "pl3")
+        draws = load_draws(FIXTURE_ROOT, "pl3")
         wf = run_walk_forward_backtest("pl3", draws, eval_days=30)
         self.assertEqual(wf["band_quantiles"], [0.05, 0.95])
         self.assertEqual(wf["primary_play"], "zu6")
@@ -356,7 +357,7 @@ class TestDigit3Engine(unittest.TestCase):
         )
 
     def test_exp01_blocked_without_data_source_and_exp02_dual_verdict(self) -> None:
-        draws_3d = load_draws(ROOT_DIR, "fc3d")
+        draws_3d = load_draws(FIXTURE_ROOT, "fc3d")
         exp1 = run_exp01_trial_code(draws_3d)
         self.assertEqual(exp1["sample_issues"], 0)
         self.assertFalse(exp1["data_source_available"])
@@ -418,7 +419,7 @@ class TestDigit3Engine(unittest.TestCase):
             self.assertFalse(run_selfcheck(tmp_root, today=date(2026, 12, 11)))
 
     def test_selfcheck_freshness_and_source_type_guards(self) -> None:
-        draws = load_draws(ROOT_DIR, "pl3")
+        draws = load_draws(FIXTURE_ROOT, "pl3")
         latest_day = date.fromisoformat(draws[-1].draw_date)
         fresh, days, _ = check_data_freshness(
             draws, today=latest_day + timedelta(days=1), max_stale_days=3
@@ -477,7 +478,7 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertAlmostEqual(chi2_survival_p(103.0095, 81), 0.05, places=3)
 
         for lot in ("pl3", "fc3d"):
-            draws = load_draws(ROOT_DIR, lot)
+            draws = load_draws(FIXTURE_ROOT, lot)
             exp4 = run_exp04_higher_order_independence(draws, min_samples=200)
             self.assertEqual(exp4["id"], "EXP-04")
             self.assertGreaterEqual(exp4["subtests_count"], 16)
@@ -492,7 +493,7 @@ class TestDigit3Engine(unittest.TestCase):
 
         # 真实官方数据应通过随机性基线探针（不误报脏数据）
         for lot in ("pl3", "fc3d"):
-            draws = load_draws(ROOT_DIR, lot)
+            draws = load_draws(FIXTURE_ROOT, lot)
             rb = run_randomness_baseline([d.digits for d in draws])
             self.assertEqual(rb["valid_tests_count"], 10)
             self.assertFalse(rb["anomaly_flag"])
@@ -507,8 +508,8 @@ class TestDigit3Engine(unittest.TestCase):
 
     def test_forecast_archive_settled_and_pending(self) -> None:
         for lot in ("pl3", "fc3d"):
-            draws = load_draws(ROOT_DIR, lot)
-            arch = build_forecast_archive(ROOT_DIR, lot, draws)
+            draws = load_draws(FIXTURE_ROOT, lot)
+            arch = build_forecast_archive(FIXTURE_ROOT, lot, draws)
             self.assertGreaterEqual(arch["total_locked_issues"], 2)
             self.assertGreaterEqual(arch["settled_locked_issues"], 1)
             self.assertEqual(arch["tampered_locked_issues"], 0)
@@ -560,7 +561,7 @@ class TestDigit3Engine(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_root = Path(tmp)
             _copy_config_to_tmp(tmp_root)
-            shutil.copytree(ROOT_DIR / "data", tmp_root / "data")
+            shutil.copytree(FIXTURE_ROOT / "data", tmp_root / "data")
             for lot in ("pl3", "fc3d"):
                 lp = tmp_root / "data" / lot / "ledger.csv"
                 if lp.exists():
@@ -571,7 +572,7 @@ class TestDigit3Engine(unittest.TestCase):
             cols[-1] = "demo_snapshot"
             lines[1] = ",".join(cols)
             csv_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            latest_day = date.fromisoformat(load_draws(ROOT_DIR, "pl3")[-1].draw_date)
+            latest_day = date.fromisoformat(load_draws(FIXTURE_ROOT, "pl3")[-1].draw_date)
             self.assertFalse(run_selfcheck(tmp_root, today=latest_day + timedelta(days=1)))
 
     def test_poisson_binomial_p_matches_binomial_and_handles_varying_probs(self) -> None:
@@ -606,7 +607,7 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertEqual(longest_run_at_least_prob(5, 0.5, 0), 1.0)
 
     def test_walk_forward_multiple_testing_fields_and_false_alarm_control(self) -> None:
-        draws = load_draws(ROOT_DIR, "pl3")
+        draws = load_draws(FIXTURE_ROOT, "pl3")
         wf = run_walk_forward_backtest("pl3", draws, eval_days=30)
         self.assertEqual(wf["multiple_testing"]["family_size"], 5)
         for s in wf["play_summaries"].values():
@@ -631,14 +632,14 @@ class TestDigit3Engine(unittest.TestCase):
         self.assertLessEqual(corrected_alarm / 60, 0.12)
 
     def test_exp02_streak_probability_under_null(self) -> None:
-        exp2 = run_exp02_half_pack_chase(load_draws(ROOT_DIR, "pl3"))
+        exp2 = run_exp02_half_pack_chase(load_draws(FIXTURE_ROOT, "pl3"))
         p_breaker = exp2["p_streak_ge_breaker_under_null"]
         p_obs = exp2["p_streak_ge_observed_under_null"]
         self.assertTrue(0.0 <= p_breaker <= 1.0 and 0.0 <= p_obs <= 1.0)
         if exp2["max_consecutive_miss"] >= exp2["circuit_breaker_threshold"]:
             self.assertLessEqual(p_obs, p_breaker)
         # 没有任何触发时不应报告连黑概率异常
-        empty = run_exp02_half_pack_chase(load_draws(ROOT_DIR, "pl3")[:10])
+        empty = run_exp02_half_pack_chase(load_draws(FIXTURE_ROOT, "pl3")[:10])
         self.assertEqual(empty["p_streak_ge_breaker_under_null"], 0.0)
 
     def test_fetcher_rejects_future_draw_date(self) -> None:

@@ -39,6 +39,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       data_changed: ${{ steps.commit_push.outputs.changed }}
+      sync_log: ${{ steps.sync.outputs.log }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -51,6 +52,7 @@ jobs:
           python-version: "3.12"
 
       - name: Sync latest official draws (non-fatal on upstream block)
+        id: sync
         run: |
           FLAGS="--lottery all --mode daily"
           if [ "${{ inputs.replace_demo }}" != "false" ]; then
@@ -59,10 +61,21 @@ jobs:
           if [ "${{ inputs.allow_single_source }}" != "false" ]; then
             FLAGS="$FLAGS --allow-single-source"
           fi
-          python -m scripts.sync_draws $FLAGS || echo "::warning::Official draw sync failed or blocked from runner; continuing with committed snapshots."
+          # 周一多拉 3 页，让早先单源入库的期号有机会补做双源核验
+          if [ "$(TZ=Asia/Shanghai date +%u)" = "1" ]; then
+            FLAGS="$FLAGS --pages 3"
+          fi
+          set -o pipefail
+          python -m scripts.sync_draws $FLAGS 2>&1 | tee sync.log || echo "::warning::Official draw sync failed or blocked from runner; continuing with committed snapshots."
+          {
+            echo "log<<SYNC_LOG_END"
+            tail -c 3000 sync.log
+            echo
+            echo "SYNC_LOG_END"
+          } >> "$GITHUB_OUTPUT"
+          rm sync.log
 
-      - name: Run unit tests
-        run: python -m unittest discover -s tests -v
+      # 单元测试不在这里运行：测试失败不应挡住开奖前锁盘。见下方 regression-tests 与 ci.yml。
 
       - name: Run daily stats, locked settlement, backtest and site build
         run: python -m engine.main --lottery all
@@ -110,3 +123,68 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  alerts:
+    needs: run-digit3-engine
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      SYNC_LOG: ${{ needs.run-digit3-engine.outputs.sync_log }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # 同名 issue 未关闭时不重复创建，避免一天多次调度刷屏
+      - name: Alert when the daily run failed
+        if: always() && needs.run-digit3-engine.result == 'failure'
+        run: |
+          TITLE="每日任务失败"
+          if [ -z "$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number')" ]; then
+            gh issue create --title "$TITLE" --body "$(printf '运行记录：%s\n\n同步日志末尾：\n```\n%s\n```' "$RUN_URL" "$SYNC_LOG")"
+          fi
+
+      - name: Alert on consecutive single-source draws
+        if: always()
+        run: |
+          if REPORT="$(python -m scripts.check_sources)"; then
+            echo "$REPORT"
+          else
+            TITLE="开奖数据连续单源"
+            if [ -z "$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number')" ]; then
+              gh issue create --title "$TITLE" --body "$(printf '%s\n\n运行记录：%s\n\n同步日志末尾：\n```\n%s\n```' "$REPORT" "$RUN_URL" "$SYNC_LOG")"
+            fi
+          fi
+
+  # 与锁盘、部署解耦：失败只让本次运行标红并发邮件，不影响已提交的数据
+  regression-tests:
+    needs: run-digit3-engine
+    if: needs.run-digit3-engine.outputs.data_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v

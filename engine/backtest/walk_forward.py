@@ -84,116 +84,6 @@ def _convolve_payout(dist: Dict[int, float], p: float, prize: int) -> Dict[int, 
     return nxt
 
 
-def _diagnose_tuning_suggestions(
-    lottery: str,
-    play_summaries: Dict[str, dict],
-    params: RecommenderParams,
-    eval_days: int,
-) -> List[dict]:
-    """根据滚动回测实测表现，生成诚实、可操作的参数与策略调整建议。
-
-    与旧版的区别：建议动作不再写死，而是由"模型累计盈亏是否落在随机区间内"决定。
-    """
-    suggestions: List[dict] = []
-
-    total_net = sum(s["net_rmb"] for s in play_summaries.values())
-    total_rand_net = sum(s["random_expected_net_rmb"] for s in play_summaries.values())
-    outside_raw = [
-        s["name"] for s in play_summaries.values() if not s.get("within_random_band", True)
-    ]
-    # 五个玩法同时检验时，单玩法 5%~95% 区间的“逐个越界”会被多重比较放大（纯随机数据下
-    # 约 11%~19% 的窗口至少有一个玩法越界）。是否需要排查实现，以 Holm 校正后的结论为准。
-    outside = [
-        s["name"] for s in play_summaries.values() if s.get("significant_after_correction", False)
-    ]
-    min_p = min(
-        (s.get("vs_random_p_value", 1.0) for s in play_summaries.values()),
-        default=1.0,
-    )
-    min_p_holm = min(
-        (s.get("vs_random_p_holm", 1.0) for s in play_summaries.values()),
-        default=1.0,
-    )
-
-    if outside:
-        action = "先排查数据与实现错误（未来函数 / 口径不一致 / 成本记错），不要调参"
-        reason_tail = (
-            f"有 {len(outside)} 个玩法（{'、'.join(outside)}）在 Holm 多重比较校正后仍显著偏离随机"
-            f"（最小原始 p={min_p}，最小 Holm p={min_p_holm}）。在独立样本外复现之前，"
-            "这只能视为实现问题或窗口内的偶然。"
-        )
-    elif outside_raw:
-        action = "保持 ≥ 0.75 或进一步提高至 0.85–0.95"
-        reason_tail = (
-            f"有 {len(outside_raw)} 个玩法（{'、'.join(outside_raw)}）的累计盈亏越出随机 5%~95% 区间，"
-            f"但五个玩法同时检验、Holm 校正后均不显著（最小原始 p={min_p}，最小 Holm p={min_p_holm}），"
-            "属于多重比较下的预期噪声，无需排查也不构成调参依据。"
-        )
-    else:
-        action = "保持 ≥ 0.75 或进一步提高至 0.85–0.95"
-        reason_tail = (
-            f"五大玩法累计净盈亏全部落在同等注数随机区间内（最小精确 p 值 {min_p}），"
-            "样本外未出现稳定超额收益；调低收缩比例只会放大短期噪声过拟合。"
-        )
-
-    suggestions.append({
-        "area": "先验收缩比例 (prior_shrinkage)",
-        "current_value": f"{params.prior_shrinkage}",
-        "recommended_action": action,
-        "reason": (
-            f"在最近 {eval_days} 期逐日实测中，五大玩法合计净盈亏 {total_net:+.1f} 元，"
-            f"同等注数随机理论期望为 {total_rand_net:+.1f} 元。{reason_tail}"
-        ),
-    })
-
-    zx = play_summaries["zhixuan"]
-    z3 = play_summaries["zu3"]
-    suggestions.append({
-        "area": "直选与组三注数配额 (zhixuan_picks / zu3_picks)",
-        "current_value": f"直选 {params.zhixuan_picks} 注 / 组三 {params.zu3_picks} 注",
-        "recommended_action": "直选保持 ≤ 5 注；组三改为“仅观察形态，不每期固定跟投”",
-        "reason": (
-            f"直选 {eval_days} 期命中 {zx['hits']} 次（理论单期 {zx['theoretical_hit_prob']*100:.1f}%，"
-            f"95% 置信区间 {zx['hit_rate_ci95'][0]*100:.1f}%~{zx['hit_rate_ci95'][1]*100:.1f}%），"
-            f"组三命中 {z3['hits']} 次（理论单期 {z3['theoretical_hit_prob']*100:.1f}%）。"
-            "组三本身全盘仅占 27%，每期固定跟买极易连续空窗，建议改为低频娱乐或并入 10 选 5 组六观察。"
-        ),
-    })
-
-    hz = play_summaries["hezhi"]
-    dt = play_summaries["dantuo"]
-    suggestions.append({
-        "area": "和值包点与胆拖预算分配 (sum_min/max / dantuo_dan_count)",
-        "current_value": f"和值 {params.sum_min}-{params.sum_max} / 胆拖 {params.dantuo_dan_count} 胆全拖",
-        "recommended_action": "严守单期 ≤ 20 元总预算；不建议放宽为“直选全包单一和值（最高75注/150元）”",
-        "reason": (
-            f"精简和值包点 {eval_days} 期投入 {hz['total_cost_rmb']} 元（命中 {hz['hits']} 次），"
-            f"2胆全拖投入 {dt['total_cost_rmb']} 元（命中 {dt['hits']} 次）。"
-            "若放宽到全包单一和值直选，单期成本飙升至 150 元且仍为约 52% 固定返奖率，资金回撤会成倍放大。"
-        ),
-    })
-
-    if lottery == "fc3d":
-        suggestions.append({
-            "area": "福彩3D 专有规则与试机号护栏",
-            "current_value": "倍投上限 50 倍 / 试机号仅对照不加权",
-            "recommended_action": "继续隔离试机号，不将其纳入权重；定位胆拖单期严控 ≤ 9 注（18元）",
-            "reason": (
-                "EXP-01 因官方与辅源均不提供试机号字段而处于 BLOCKED_NO_DATA_SOURCE，"
-                "在接入真实试机号数据源前不存在任何可加权依据；定位胆拖仍需严守预算锁。"
-            ),
-        })
-    else:
-        suggestions.append({
-            "area": "排列3 滑动窗口长度 (recent_window)",
-            "current_value": f"{params.recent_window} 期",
-            "recommended_action": "待接入 1,000+ 期真实官方历史后，对 30/60/100 期窗口做配对回放再定夺",
-            "reason": "短期样本方差极大，不足以作为调参依据；遵循冻结判据原则，仅在 ≥ 200 期样本外显著改善时才修改窗口参数。",
-        })
-
-    return suggestions
-
-
 def _convolve_once(dist: List[float], p: float) -> List[float]:
     """在既有命中次数分布上再叠加一次成功概率为 p 的伯努利试验。"""
     p = min(max(float(p), 0.0), 1.0)
@@ -385,7 +275,6 @@ def run_walk_forward_backtest(
         play_summaries[pid]["min_detectable_hit_rate"] = mde["min_detectable_hit_rate"] if mde else None
         play_summaries[pid]["min_detectable_ratio"] = mde["min_detectable_ratio"] if mde else None
 
-    suggestions = _diagnose_tuning_suggestions(lottery, play_summaries, params, eval_days)
     recent_daily = list(reversed(daily_records))[:max_daily_rows]
 
     return {
@@ -408,5 +297,4 @@ def run_walk_forward_backtest(
         "equity_curve": equity_curve,
         "daily_records": recent_daily,
         "daily_records_truncated": len(daily_records) > max_daily_rows,
-        "tuning_suggestions": suggestions,
     }

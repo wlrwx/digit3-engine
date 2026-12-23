@@ -286,7 +286,7 @@ def compute_variance_profiles(lottery: str, budget_cap_rmb: int = 20) -> List[di
                 hit_prob=18 / 1000.0,
                 single_hit_prize_rmb=173,
                 risk_level="LOW",
-                note="轻仓防守档（6元）：将每期期望亏损压低至 2.89 元，连亏4期降档优先使用。",
+                note="轻仓防守档（6元）：将每期期望亏损压低至 2.89 元，本月余额不足常规档时用它收尾。",
                 tier="zu6",
             )
         )

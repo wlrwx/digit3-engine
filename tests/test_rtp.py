@@ -7,6 +7,8 @@ from engine.sources.draw_loader import load_draws, load_lottery_configs
 from engine.strategy.rtp_table import ALL_DRAWS, best_hezhi_sum_in_corridor, build_rtp_table
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# 依赖开奖数据的测试读固定样本，新开奖不会改变测试结果
+FIXTURE_ROOT = ROOT_DIR / "tests" / "fixtures" / "repo"
 CFG = load_lottery_configs(ROOT_DIR)
 
 
@@ -77,7 +79,7 @@ class TestRtpAwareHezhiSelection(unittest.TestCase):
         self.assertIsNone(best_hezhi_sum_in_corridor({}, 12, 16))
 
     def test_recommender_reference_uses_max_rtp_and_main_play_is_unchanged(self) -> None:
-        draws = load_draws(ROOT_DIR, "fc3d")
+        draws = load_draws(FIXTURE_ROOT, "fc3d")
         hp = CFG["fc3d"]["hezhi_prizes_rmb"]
         rec = generate_recommendations("fc3d", "2026331", draws, fc3d_hezhi_prizes=hp)
         ref = rec["plays"]["hezhi"]["fc3d_official_hezhi_ref"]
@@ -87,7 +89,7 @@ class TestRtpAwareHezhiSelection(unittest.TestCase):
         self.assertGreaterEqual(ref["expected_return_rate"], ref["frequency_pick_return_rate"])
         # 主推组六精选包点仍围绕频次得分最高的和值：与排列3 同一逻辑，账本口径不变
         self.assertEqual(rec["plays"]["hezhi"]["target_sum"], ref["frequency_pick_sum"])
-        pl3 = generate_recommendations("pl3", "2026331", load_draws(ROOT_DIR, "pl3"))
+        pl3 = generate_recommendations("pl3", "2026331", load_draws(FIXTURE_ROOT, "pl3"))
         self.assertIsNone(pl3["plays"]["hezhi"]["fc3d_official_hezhi_ref"])
 
 

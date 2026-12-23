@@ -278,7 +278,7 @@ def generate_recommendations(
             },
             "fc3d_guess1d_1": {
                 "play_id": "fc3d_guess1d_1",
-                "name": "3D 猜1D 单码降档（2元）",
+                "name": "3D 猜1D 单码轻仓（2元）",
                 "mode": "猜1D 单码",
                 "digits": g1d1_digits,
                 "numbers": [f"猜1D:{g1d1_digits[0]}"],
@@ -290,7 +290,7 @@ def generate_recommendations(
                 "exact_sigma_rmb": g1d1["exact_sigma_rmb"],
                 "payout_pmf": g1d1["payout_pmf"],
                 "within_budget": 2 <= params.budget_cap_rmb,
-                "rationale": f"单码 {g1d1_digits[0]} 猜1D（2 元），供高命中策略连亏降档使用。",
+                "rationale": f"单码 {g1d1_digits[0]} 猜1D（2 元），供高命中策略收尾使用。",
             },
         }
     else:
@@ -338,7 +338,7 @@ def generate_recommendations(
                 "exact_sigma_rmb": light_metrics["exact_sigma_rmb"],
                 "payout_pmf": light_pmf,
                 "within_budget": len(light_picks) * 2 <= params.budget_cap_rmb,
-                "rationale": "将单期绝对期望亏损从 9.62 元压低至 2.89 元，用于连亏降档与防守。",
+                "rationale": "将单期绝对期望亏损从 9.62 元压低至 2.89 元，用于收尾与防守。",
             },
             "pl3_zu6_quad": {
                 "play_id": "pl3_zu6_quad",

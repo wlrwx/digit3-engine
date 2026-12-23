@@ -29,42 +29,31 @@
       免责声明：仅用于概率统计研究与虚拟记账验证，不构成任何投注建议，不承诺任何准确率或收益。
     </div>
 
-    <div class="guard-bar" id="budget-guard-bar">
-      <span id="guard-summary">正在检查风控预算锁...</span>
-      <span class="tag OK" id="guard-badge">风控检查中</span>
-    </div>
-
     <nav class="nav-tabs" id="tablist" role="tablist" aria-label="功能分区">
-      <button class="tab-btn" id="tab-btn-forecast" role="tab" aria-controls="tab-forecast" aria-selected="false" tabindex="-1" data-tab="forecast">1. 号码生成与玩法对比</button>
-      <button class="tab-btn" id="tab-btn-archive" role="tab" aria-controls="tab-archive" aria-selected="false" tabindex="-1" data-tab="archive">2. 预测记录与逐期复盘档案</button>
-      <button class="tab-btn" id="tab-btn-backtest" role="tab" aria-controls="tab-backtest" aria-selected="false" tabindex="-1" data-tab="backtest">3. 多窗口滚动回测与调优</button>
-      <button class="tab-btn" id="tab-btn-workbench" role="tab" aria-controls="tab-workbench" aria-selected="false" tabindex="-1" data-tab="workbench">4. 全维度缩水筛选工作台</button>
-      <button class="tab-btn" id="tab-btn-history" role="tab" aria-controls="tab-history" aria-selected="false" tabindex="-1" data-tab="history">5. 历史开奖、基线与实验</button>
-      <button class="tab-btn" id="tab-btn-optimizer" role="tab" aria-controls="tab-optimizer" aria-selected="false" tabindex="-1" data-tab="optimizer">6. 玩法优选与风险模拟</button>
+      <button class="tab-btn" id="tab-btn-today" role="tab" aria-controls="tab-today" aria-selected="false" tabindex="-1" data-tab="today">今日</button>
+      <button class="tab-btn" id="tab-btn-records" role="tab" aria-controls="tab-records" aria-selected="false" tabindex="-1" data-tab="records">记录</button>
+      <button class="tab-btn" id="tab-btn-checks" role="tab" aria-controls="tab-checks" aria-selected="false" tabindex="-1" data-tab="checks">检验</button>
+      <button class="tab-btn" id="tab-btn-tools" role="tab" aria-controls="tab-tools" aria-selected="false" tabindex="-1" data-tab="tools">工具</button>
     </nav>
 
-    <!-- TAB 1 -->
     <main>
-    <section id="tab-forecast" role="tabpanel" aria-labelledby="tab-btn-forecast">
-      <details class="callout warn science" id="science-details">
-        <summary>读前须知：这些号码有预测力吗？（点击展开）</summary>
-        <div id="science-note"></div>
-      </details>
+    <section id="tab-today" role="tabpanel" aria-labelledby="tab-btn-today" hidden>
+      <div class="card card--accent today" id="today-card"></div>
 
       <div class="card card--accent" id="latest-settled-card" hidden>
         <h2>
           <span id="latest-settled-title">上一期真实锁盘复盘速览</span>
           <span class="h2-actions">
             <span class="tag OK" id="latest-settled-lock-tag">SHA-256 核验通过</span>
-            <button class="btn sm" data-tab="archive">查看完整逐期复盘档案 →</button>
+            <button class="btn sm" data-tab="records">查看完整逐期复盘档案 →</button>
           </span>
         </h2>
         <p class="mb-8" id="latest-settled-postmortem"></p>
         <div class="chips" id="latest-settled-plays-chips"></div>
       </div>
 
-      <div class="grid-3" id="radars-container"></div>
-
+      <details id="picks-details" class="picks">
+        <summary>全部参考号码（五大玩法与结构性方案，只能择一，无预测力）</summary>
       <div class="card card--accent" id="structural-plays-card">
         <h2>
           <span id="structural-plays-title">结构性优势方案（精确数学降损 / 高命中覆盖）</span>
@@ -84,39 +73,27 @@
         <div class="kpi-row" id="forecast-overview-kpis"></div>
         <div class="grid-2 grid-flush mt-12" id="plays-cards-container"></div>
       </div>
+      </details>
 
-      <div class="card">
-        <h2>
-          <span>20 元娱乐预算 · 方差与波动配置对比</span>
-          <span class="tag MEDIUM">长期返奖率同为 ~52% · 唯一真实维度是波动选择</span>
-        </h2>
-        <p class="muted mb-8">3,000 期实证表明各玩法数学期望几乎一致；在同等 ≤20 元预算内，不同玩法的真实差别在于<strong>单期标准差</strong>与<strong>连黑体感</strong>，请按自身风险承受度择一配置：</p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr>
-              <th>玩法配置（≤20元）</th><th>单期成本</th><th>理论命中率</th><th>单次奖金</th>
-              <th>单期期望净盈亏</th><th>单期标准差 (σ)</th><th>95%分位连黑期数</th><th>波动档位</th>
-            </tr></thead>
-            <tbody id="variance-profiles-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2><span>玩法与筛选维度覆盖自检</span><span class="tag OK">五大玩法全覆盖</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>玩法</th><th>状态</th><th>实现说明</th></tr></thead>
-            <tbody id="coverage-plays-tbody"></tbody>
-          </table>
-        </div>
-        <p class="muted" style="margin:10px 0 4px">已纳入的筛选维度：</p>
-        <div class="chips" id="coverage-filters-chips"></div>
-      </div>
+      <details class="callout warn science" id="science-details">
+        <summary>读前须知：这些号码有预测力吗？（点击展开）</summary>
+        <div id="science-note"></div>
+      </details>
     </section>
 
-    <!-- TAB 2 -->
-    <section id="tab-archive" role="tabpanel" aria-labelledby="tab-btn-archive" hidden>
+    <section id="tab-records" role="tabpanel" aria-labelledby="tab-btn-records" hidden>
+      <div class="card">
+        <h2><span>两本账：按建议执行 vs 策略跟踪</span><span class="tag">虚拟记账</span></h2>
+        <p class="muted mb-8">"按建议执行"只记开奖前锁盘里实际建议买的那一份，停手期记 0 元，自快照开始带建议之日起；"策略跟踪"每期照常记账用于检验，起点更早，两者期数不同，不能直接相减。</p>
+        <div class="kpi-row" id="advice-kpis"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>期号 / 日期</th><th>开奖号</th><th>建议</th><th>投入</th><th>奖金</th><th>净盈亏</th></tr></thead>
+            <tbody id="advice-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
       <div class="card">
         <h2>
           <span>真实开奖前锁盘战绩汇总（不含历史回放 · 按玩法独立核算）</span>
@@ -131,11 +108,35 @@
           </table>
         </div>
       </div>
+
       <div id="archive-records-container"></div>
+
+      <div class="card">
+        <h2>
+          <span>虚拟投注与可审计结算账本（按单个玩法独立核算，绝不混算）</span>
+          <span class="h2-actions">
+            <button class="btn sm" data-ledger-play="zu6" aria-pressed="true">组六(20元)</button>
+            <button class="btn sm" data-ledger-play="dantuo" aria-pressed="false">胆拖(16元)</button>
+            <button class="btn sm" data-ledger-play="hezhi" aria-pressed="false">和值(≤20元)</button>
+            <button class="btn sm" data-ledger-play="zhixuan" aria-pressed="false">直选(10元)</button>
+            <button class="btn sm" data-ledger-play="zu3" aria-pressed="false">组三(10元)</button>
+            <span class="tag" id="ledger-lock-count-tag">独立账本</span>
+          </span>
+        </h2>
+        <p class="muted mb-8">说明：开奖前已锁定的快照标注为 <code>真实锁盘</code>，这是唯一真正的前向（样本外）记录；尚未锁盘的历史期用 draws[:t] 模型回放并标注为 <code>历史回放</code>——回放使用的是已见过历史之后确定的参数，<strong>不能当作样本外证据</strong>。随机对照采用精确数学理论期望，避免单次抽签噪声。</p>
+        <div id="forward-box"></div>
+        <div class="muted mt-6" id="ledger-kpi-scope">项目上线以来真实锁盘累计：</div>
+        <div class="kpi-row" id="shadow-kpis"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>期号 / 日期</th><th>开奖号</th><th>虚拟投注号码</th><th>记录来源</th><th>注数/成本</th><th>命中/奖金</th><th>净盈亏</th><th>随机理论期望</th><th>锁盘指纹</th></tr></thead>
+            <tbody id="ledger-tbody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
-    <!-- TAB 3 -->
-    <section id="tab-backtest" role="tabpanel" aria-labelledby="tab-btn-backtest" hidden>
+    <section id="tab-checks" role="tabpanel" aria-labelledby="tab-btn-checks" hidden>
       <div class="card">
         <h2>
           <span id="wf-summary-title">多期逐日滚动回测汇总（策略 vs 随机机选基准）</span>
@@ -164,12 +165,12 @@
 
       <div class="card" id="arena-card">
         <h2>
-          <span id="arena-summary-title">多策略实验室（Strategy Arena · 6 策略严格无未来函数并行实测）</span>
+          <span id="arena-summary-title">多策略实验室（Strategy Arena · 4 策略严格无未来函数并行实测）</span>
           <span class="h2-actions">
             <button class="btn sm" data-arena-window="30" aria-pressed="false">近 30 期</button>
             <button class="btn sm" data-arena-window="100" aria-pressed="true">近 100 期</button>
             <button class="btn sm" data-arena-window="300" aria-pressed="false">全量实测</button>
-            <span class="tag MEDIUM">主动风控 & 结构降损同台</span>
+            <span class="tag MEDIUM">花费上限 & 结构降损同台</span>
           </span>
         </h2>
         <div class="chart-box">
@@ -179,7 +180,7 @@
         <div class="table-wrap">
           <table>
             <thead><tr>
-              <th>策略名称</th><th>出手/休战/降档</th><th>实测命中率 / 理论</th>
+              <th>策略名称</th><th>出手/停手/收尾</th><th>实测命中率 / 理论</th>
               <th>盈利天数 / 概率</th><th>累计投入 / 奖金</th><th>净盈亏 (实际亏损率 vs 理论)</th>
               <th>最大回撤</th><th>相对默认省亏</th><th>Holm 校正 p</th>
             </tr></thead>
@@ -210,10 +211,61 @@
           </table>
         </div>
       </div>
+
+      <div class="card">
+        <h2><span>百位 / 十位 / 个位 100 期冷热与遗漏监控（数学先验：每位 10% / 理论间隔 10 期）</span><span class="tag MEDIUM">客观统计</span></h2>
+        <div class="grid-3 grid-flush" id="pos-stats-container"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2><span>最近 20 期历史开奖记录</span><span class="tag" id="source-tag">快照</span></h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>销售额</th><th>大小/单双/边中/012路</th></tr></thead>
+              <tbody id="draws-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <h2><span>1/8 大小半包遗漏监控（理论间隔 8 期）</span><span class="tag HIGH">仅观察·禁追杀</span></h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>半包组合</th><th>当前遗漏</th><th>历史最大</th><th>间隔倍率</th><th>状态</th></tr></thead>
+              <tbody id="halfpack-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>数据源随机性基线监测（Holm-Bonferroni / BH 多重校正 · 脏数据探针）</span>
+          <span class="tag OK" id="rb-verdict-tag">检测中</span>
+        </h2>
+        <p class="muted mb-8" id="rb-note"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>随机性基线子项</th><th>统计量</th><th>原始 p 值</th><th>Holm 校正 p</th><th>BH q 值</th><th>状态</th></tr></thead>
+            <tbody id="rb-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>冻结实验与压力测试账本（精确二项检验 · 先冻结判据不改标准）</span><span class="tag">样本外对照</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>编号</th><th>实验名称</th><th>累积期数</th><th>策略结果</th><th>随机基准</th><th>裁决</th><th>说明</th></tr></thead>
+            <tbody id="experiments-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-3" id="radars-container"></div>
     </section>
 
-    <!-- TAB 4 -->
-    <section id="tab-workbench" role="tabpanel" aria-labelledby="tab-btn-workbench" hidden>
+    <section id="tab-tools" role="tabpanel" aria-labelledby="tab-btn-tools" hidden>
       <form class="card" id="filter-form" autocomplete="off">
         <h2>
           <span>全维度缩水筛选器（实时预览具体号码）</span>
@@ -311,87 +363,7 @@
           </div>
         </div>
       </div>
-    </section>
 
-    <!-- TAB 5 -->
-    <section id="tab-history" role="tabpanel" aria-labelledby="tab-btn-history" hidden>
-      <div class="card">
-        <h2><span>百位 / 十位 / 个位 100 期冷热与遗漏监控（数学先验：每位 10% / 理论间隔 10 期）</span><span class="tag MEDIUM">客观统计</span></h2>
-        <div class="grid-3 grid-flush" id="pos-stats-container"></div>
-      </div>
-
-      <div class="grid-2">
-        <div class="card">
-          <h2><span>最近 20 期历史开奖记录</span><span class="tag" id="source-tag">快照</span></h2>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>期号</th><th>日期</th><th>开奖号</th><th id="th-trial">试机号</th><th>和/跨</th><th>形态</th><th>销售额</th><th>大小/单双/边中/012路</th></tr></thead>
-              <tbody id="draws-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="card">
-          <h2><span>1/8 大小半包遗漏监控（理论间隔 8 期）</span><span class="tag HIGH">仅观察·禁追杀</span></h2>
-          <div class="table-wrap">
-            <table>
-              <thead><tr><th>半包组合</th><th>当前遗漏</th><th>历史最大</th><th>间隔倍率</th><th>状态</th></tr></thead>
-              <tbody id="halfpack-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>数据源随机性基线监测（Holm-Bonferroni / BH 多重校正 · 脏数据探针）</span>
-          <span class="tag OK" id="rb-verdict-tag">检测中</span>
-        </h2>
-        <p class="muted mb-8" id="rb-note"></p>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>随机性基线子项</th><th>统计量</th><th>原始 p 值</th><th>Holm 校正 p</th><th>BH q 值</th><th>状态</th></tr></thead>
-            <tbody id="rb-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2><span>冻结实验与压力测试账本（精确二项检验 · 先冻结判据不改标准）</span><span class="tag">样本外对照</span></h2>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>编号</th><th>实验名称</th><th>累积期数</th><th>策略结果</th><th>随机基准</th><th>裁决</th><th>说明</th></tr></thead>
-            <tbody id="experiments-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="card">
-        <h2>
-          <span>虚拟投注与可审计结算账本（按单个玩法独立核算，绝不混算）</span>
-          <span class="h2-actions">
-            <button class="btn sm" data-ledger-play="zu6" aria-pressed="true">组六(20元)</button>
-            <button class="btn sm" data-ledger-play="dantuo" aria-pressed="false">胆拖(16元)</button>
-            <button class="btn sm" data-ledger-play="hezhi" aria-pressed="false">和值(≤20元)</button>
-            <button class="btn sm" data-ledger-play="zhixuan" aria-pressed="false">直选(10元)</button>
-            <button class="btn sm" data-ledger-play="zu3" aria-pressed="false">组三(10元)</button>
-            <span class="tag" id="ledger-lock-count-tag">独立账本</span>
-          </span>
-        </h2>
-        <p class="muted mb-8">说明：开奖前已锁定的快照标注为 <code>真实锁盘</code>，这是唯一真正的前向（样本外）记录；尚未锁盘的历史期用 draws[:t] 模型回放并标注为 <code>历史回放</code>——回放使用的是已见过历史之后确定的参数，<strong>不能当作样本外证据</strong>。随机对照采用精确数学理论期望，避免单次抽签噪声。</p>
-        <div id="forward-box"></div>
-        <div class="muted mt-6" id="ledger-kpi-scope">项目上线以来真实锁盘累计：</div>
-        <div class="kpi-row" id="shadow-kpis"></div>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>期号 / 日期</th><th>开奖号</th><th>虚拟投注号码</th><th>记录来源</th><th>注数/成本</th><th>命中/奖金</th><th>净盈亏</th><th>随机理论期望</th><th>锁盘指纹</th></tr></thead>
-            <tbody id="ledger-tbody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- TAB 6 -->
-    <section id="tab-optimizer" role="tabpanel" aria-labelledby="tab-btn-optimizer" hidden>
       <div class="card">
         <h2><span>玩法优选器（按预算、返奖率、波动排序）</span><span class="tag MEDIUM">选对玩法 = 少亏，不是转正</span></h2>
         <form class="controls" id="opt-form">
@@ -407,7 +379,7 @@
           <label class="ctrl">排序依据
             <select id="opt-sort">
               <option value="rtp">返奖率（亏得最少）</option>
-              <option value="hit">命中概率（命中最频繁）</option>
+              <option value="hit">盈利概率（赚钱最频繁）</option>
               <option value="sigma">波动最小（体感最稳）</option>
             </select>
           </label>
@@ -458,7 +430,7 @@
           </label>
           <label class="ctrl">风控与加奖选项
             <span class="inline-check"><input type="checkbox" id="sim-promo" /> 每期按加奖计</span>
-            <span class="inline-check"><input type="checkbox" id="sim-active-risk" checked /> 对比主动风控（降档+休战）</span>
+            <span class="inline-check"><input type="checkbox" id="sim-spend-cap" checked /> 对比月度花费上限</span>
           </label>
           <label class="ctrl">&nbsp;
             <button type="button" class="btn" id="sim-run" data-action="sim-run">重新模拟</button>
@@ -468,6 +440,35 @@
         <div id="sim-compare-note"></div>
         <div class="chart-box"><div id="sim-chart"></div></div>
         <p class="muted m0" id="sim-note"></p>
+      </div>
+
+      <div class="card">
+        <h2>
+          <span>20 元娱乐预算 · 方差与波动配置对比</span>
+          <span class="tag MEDIUM">长期返奖率同为 ~52% · 唯一真实维度是波动选择</span>
+        </h2>
+        <p class="muted mb-8">3,000 期实证表明各玩法数学期望几乎一致；在同等 ≤20 元预算内，不同玩法的真实差别在于<strong>单期标准差</strong>与<strong>连黑体感</strong>，请按自身风险承受度择一配置：</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr>
+              <th>玩法配置（≤20元）</th><th>单期成本</th><th>理论命中率</th><th>单次奖金</th>
+              <th>单期期望净盈亏</th><th>单期标准差 (σ)</th><th>95%分位连黑期数</th><th>波动档位</th>
+            </tr></thead>
+            <tbody id="variance-profiles-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2><span>玩法与筛选维度覆盖自检</span><span class="tag OK">五大玩法全覆盖</span></h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>玩法</th><th>状态</th><th>实现说明</th></tr></thead>
+            <tbody id="coverage-plays-tbody"></tbody>
+          </table>
+        </div>
+        <p class="muted" style="margin:10px 0 4px">已纳入的筛选维度：</p>
+        <div class="chips" id="coverage-filters-chips"></div>
       </div>
     </section>
     </main>

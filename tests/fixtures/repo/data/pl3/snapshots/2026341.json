@@ -1,0 +1,134 @@
+{
+  "schema_version": 2,
+  "lottery": "pl3",
+  "target_issue": "2026341",
+  "strategies": {
+    "radars": [
+      {
+        "id": "radar_balanced",
+        "title": "均衡形态参考（主走廊）",
+        "tag": "结构密集区",
+        "risk_level": "MEDIUM",
+        "summary": "和值 12-16 + 跨度 3-7 组六形态，共覆盖 198 注直选（33 注组六）空间。",
+        "note": "覆盖度高是因为该区间组合密度大，不代表单注中奖概率提升。"
+      },
+      {
+        "id": "radar_low_var",
+        "title": "低方差组选参考",
+        "tag": "预算可控",
+        "risk_level": "LOW",
+        "summary": "推荐以 10选5半包组六（10注/20元）或双胆全拖（8注/16元）控制单期波动。",
+        "note": "命中体感更稳，单次奖金相应缩水，长期数学返奖率仍约 52%。"
+      },
+      {
+        "id": "radar_risk_watch",
+        "title": "高风险 / 偏态观察池",
+        "tag": "禁止盲目追杀",
+        "risk_level": "HIGH",
+        "summary": "当前遗漏最高 1/8 半包：小大小 （已漏 12 期，间隔倍率 1.5x）",
+        "note": "仅作分布偏离观察，严格禁止按“漏久必出”进行倍投追杀。"
+      }
+    ],
+    "plays": {
+      "zhixuan": {
+        "numbers": [
+          "952",
+          "922",
+          "942",
+          "932",
+          "842"
+        ],
+        "tickets_count": 5,
+        "cost_rmb": 10
+      },
+      "hezhi": {
+        "numbers": [
+          "259",
+          "457",
+          "358",
+          "349",
+          "079",
+          "178",
+          "169",
+          "268",
+          "367"
+        ],
+        "tickets_count": 9,
+        "cost_rmb": 18
+      },
+      "dantuo": {
+        "numbers": [
+          "025",
+          "125",
+          "235",
+          "245",
+          "256",
+          "257",
+          "258",
+          "259"
+        ],
+        "tickets_count": 8,
+        "cost_rmb": 16
+      },
+      "zu3": {
+        "numbers": [
+          "255",
+          "229",
+          "447",
+          "559",
+          "455"
+        ],
+        "tickets_count": 5,
+        "cost_rmb": 10
+      },
+      "zu6": {
+        "numbers": [
+          "124",
+          "125",
+          "129",
+          "145",
+          "149",
+          "159",
+          "245",
+          "249",
+          "259",
+          "459"
+        ],
+        "tickets_count": 10,
+        "cost_rmb": 20
+      }
+    },
+    "structural_plays": {
+      "pl3_zu6_light": {
+        "name": "排列3 轻仓组六精选（3注）",
+        "numbers": [
+          "259",
+          "257",
+          "457"
+        ],
+        "tickets_count": 3,
+        "cost_rmb": 6
+      },
+      "pl3_zu6_quad": {
+        "name": "排列3 轻仓组六精选（4注）",
+        "numbers": [
+          "259",
+          "257",
+          "457",
+          "157"
+        ],
+        "tickets_count": 4,
+        "cost_rmb": 8
+      }
+    },
+    "action_plan": {
+      "mode": "PAUSE",
+      "recommended_budget_rmb": 0,
+      "recommended_play_id": null,
+      "reason": "已触发止损/熔断（当月亏损 200/200 元，连亏 10/8 期），建议休战保护本金。"
+    }
+  },
+  "locked_at_utc": "2026-12-20T14:21:11Z",
+  "prev_sha256": "3435c1a2f22db7b741a0f392b79632dc10f79b9f3e958405da8846761060483a",
+  "sha256": "2bf749d81c6660595ed614995cf37dbc76b8a65f4952bcaea19d9f41da0a3801"
+}

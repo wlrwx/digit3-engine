@@ -117,5 +117,10 @@ details.science[open] > summary { margin-bottom: 8px; }
 .tag.DOWNSHIFT { color: var(--warn-text); border-color: rgba(245, 158, 11, 0.5); }
 .tag.PAUSE { color: var(--bad-text); border-color: rgba(239, 68, 68, 0.5); }
 .tag.PROMO_BOOST, .tag.PARETO { color: #93c5fd; border-color: var(--info-line); }
-#tab-backtest table th:first-child,
-#tab-backtest table td:first-child { min-width: 150px; }
+#tab-checks table th:first-child,
+#tab-checks table td:first-child { min-width: 150px; }
+
+/* 今日卡片与折叠的参考号码 */
+.today.blocked { border-color: var(--bad-line); }
+.today-verdict { font-size: 20px; font-weight: 700; margin: 6px 0 10px; }
+.picks > summary { cursor: pointer; padding: 10px 0; color: var(--muted); }

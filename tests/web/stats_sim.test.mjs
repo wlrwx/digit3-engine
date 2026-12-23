@@ -1,8 +1,9 @@
 // 运行：node --test tests/web/stats_sim.test.mjs
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { binomTwoSidedP, mulberry32 } from '../../web/js/stats.js';
-import { compareActiveRisk, simulateBankroll } from '../../web/js/sim.js';
+import { compareSpendCap, pickSpendTier, simulateBankroll } from '../../web/js/sim.js';
 import { evaluate, markPareto, rankCandidates } from '../../web/js/candidates.js';
 
 test('二项检验：期望命中数附近 p≈1，极端值 p 很小', () => {
@@ -68,8 +69,10 @@ test('候选评估：预算不足返回 null；奇数预算取整；互斥覆盖
     ...c, id: 'y', rtp: 0.6,
     payoutPmf: [{ payout: 0, prob: 0.88, tier: null }, { payout: 10, prob: 0.12, tier: null }],
   };
-  const ranked = rankCandidates([c, y], { budget: 20, promo: false, sortKey: 'rtp', allocMode: 'coverage' });
+  const ranked = rankCandidates([c, y], { budget: 2, promo: false, sortKey: 'rtp', allocMode: 'coverage' });
   assert.equal(ranked[0].id, 'y');
+  // 20 元全覆盖只能拿回 10 元：永远赚不到钱，不进榜单
+  assert.deepEqual(rankCandidates([c, y], { budget: 20, promo: false, sortKey: 'hit' }), []);
 });
 
 test('多档 PMF 标准差与分档派奖：猜1D σ≈7.53，一胆全拖精确 51.9% 并按档加奖', () => {
@@ -103,7 +106,7 @@ test('多档 PMF 标准差与分档派奖：猜1D σ≈7.53，一胆全拖精确
   assert.ok(Math.abs(promoMix.rtp - expectedPromoRtp) < 1e-6);
 });
 
-test('帕累托标记与离散 PMF 主动风控模拟对照', () => {
+test('帕累托标记与月度花费上限模拟对照', () => {
   const a = { id: 'a', lossRate: 0.45, hitProb: 0.15, sigma: 5 };
   const b = { id: 'b', lossRate: 0.48, hitProb: 0.10, sigma: 8 }; // 被 a 严格支配
   const c = { id: 'c', lossRate: 0.48, hitProb: 0.65, sigma: 12 }; // 命中高，非支配
@@ -114,12 +117,13 @@ test('帕累托标记与离散 PMF 主动风控模拟对照', () => {
 
   const basePmf = [{ payout: 0, prob: 0.94 }, { payout: 173, prob: 0.06 }];
   const downPmf = [{ payout: 0, prob: 0.854 }, { payout: 15, prob: 0.146 }];
-  const cmp = compareActiveRisk(
+  const cmp = compareSpendCap(
     { bankroll: 200, cost: 20, payoutPmf: basePmf, periods: 120, paths: 1000, seed: 11 },
-    { enabled: true, downshiftMiss: 4, downshiftCost: 4, downshiftPmf: downPmf, pauseMiss: 8, cooldownPeriods: 3 }
+    { enabled: true, monthlyCap: 100, periodsPerMonth: 30, lightCost: 4, lightPmf: downPmf }
   );
   assert.ok(cmp.guarded.ruinProb <= cmp.unguarded.ruinProb);
-  assert.ok(cmp.guarded.meanFinal >= cmp.unguarded.meanFinal);
+  assert.ok(cmp.guarded.meanSpent <= 400); // 4 个月 × 100 元
+  assert.ok(cmp.guarded.meanPausedPeriods > 0);
 });
 
 test('派奖与倍投口径修复：和数包按 tier 精确加奖，倍投不计入虚假加奖额', () => {
@@ -153,4 +157,9 @@ test('派奖与倍投口径修复：和数包按 tier 精确加奖，倍投不�
   };
   const zu6MultPromo = evaluate(zu6, 20, true, 'multiplier', { promoUplift: { zu6: 20 } });
   assert.equal(zu6MultPromo.bonus, 200);
+});
+
+test('花费档位与 Python 端共用同一组样例', () => {
+  const cases = JSON.parse(readFileSync(new URL('../fixtures/spend_tiers.json', import.meta.url), 'utf8'));
+  for (const c of cases) assert.equal(pickSpendTier(c.spent, c.cap, c.normal, c.light), c.tier, JSON.stringify(c));
 });

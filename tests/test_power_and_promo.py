@@ -22,6 +22,8 @@ from engine.sources.draw_loader import DrawRecord, load_draws
 from engine.strategy.prizes import effective_prize
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+# 依赖开奖数据的测试读固定样本，新开奖不会改变测试结果
+FIXTURE_ROOT = ROOT_DIR / "tests" / "fixtures" / "repo"
 
 
 def _draw(issue: str, day: str, digits=(3, 5, 7), promo=False) -> DrawRecord:
@@ -108,7 +110,7 @@ class TestPromoSettlement(unittest.TestCase):
             self.assertAlmostEqual(float(rows["zu6"]["expected_random_net_rmb"]), 0.006 * 193 - 2, places=2)
 
     def test_walk_forward_promo_changes_expected_but_not_hits(self) -> None:
-        draws = load_draws(ROOT_DIR, "pl3")
+        draws = load_draws(FIXTURE_ROOT, "pl3")
         base = run_walk_forward_backtest("pl3", draws, eval_days=10)
         promo_draws = draws[:-3] + [
             DrawRecord(**{**d.__dict__, "is_promo": True}) for d in draws[-3:]
@@ -143,7 +145,7 @@ class TestPromoSettlement(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             shutil.copytree(ROOT_DIR / "config", root / "config")
-            shutil.copytree(ROOT_DIR / "data", root / "data")
+            shutil.copytree(FIXTURE_ROOT / "data", root / "data")
             csv_path = root / "data" / "pl3" / "draws.csv"
             lines = csv_path.read_text(encoding="utf-8").splitlines()
             header = lines[0].split(",")

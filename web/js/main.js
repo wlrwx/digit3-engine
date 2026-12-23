@@ -8,9 +8,12 @@ import { renderTemplates, renderRtpTable, recalcFilter, copyFilteredNumbers } fr
 import { renderPositionStats, renderDraws, renderHalfPack, renderRandomness, renderExperiments } from './render/history.js';
 import { renderVirtualLedger } from './render/ledger.js';
 import { renderScienceNote } from './render/science.js';
+import { renderToday, renderAdviceLedger } from './render/today.js';
 import { renderOptimizerTab, renderOptimizer, runSimulation } from './render/optimizer.js';
 
-const TABS = ['forecast', 'archive', 'backtest', 'workbench', 'history', 'optimizer'];
+const TABS = ['today', 'records', 'checks', 'tools'];
+// 旧链接（六页结构）指向新页面
+const LEGACY_TABS = { forecast: 'today', archive: 'records', backtest: 'checks', history: 'checks', workbench: 'tools', optimizer: 'tools' };
 
 /* ---------- 渲染入口 ---------- */
 function render() {
@@ -18,6 +21,8 @@ function render() {
   if (!b) return;
   renderHeader(b);
   renderScienceNote(b);
+  renderToday(b);
+  renderAdviceLedger(b);
   renderRadars(b);
   renderForecast(b);
   renderVariance(b);
@@ -40,7 +45,8 @@ function render() {
 
 /* ---------- 状态切换 ---------- */
 function setTab(tab, { focus = false, updateHash = true } = {}) {
-  if (!TABS.includes(tab)) tab = 'forecast';
+  tab = LEGACY_TABS[tab] || tab;
+  if (!TABS.includes(tab)) tab = 'today';
   state.tab = tab;
   for (const t of TABS) {
     const on = t === tab;
@@ -128,7 +134,7 @@ async function init() {
   }
   renderFooterBuild(state.data);
   setLottery(state.lottery);
-  setTab(tab || 'forecast');
+  setTab(tab || 'today');
 }
 
 init();

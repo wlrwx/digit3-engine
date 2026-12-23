@@ -1,4 +1,4 @@
-// 本金-连亏蒙特卡洛：支持多档离散 PMF 抽样与真实离散主动风控状态机
+// 本金蒙特卡洛：支持多档离散 PMF 抽样与月度花费上限规则
 
 import { mulberry32, quantileSorted } from './stats.js';
 
@@ -23,24 +23,31 @@ function samplePmf(cdf, u) {
   return cdf.length ? cdf[cdf.length - 1].payout : 0;
 }
 
+/** 与 engine/strategy/budget_guard.py 的 pick_spend_tier 同一规则 */
+export function pickSpendTier(spent, cap, normalCost, lightCost) {
+  const remaining = cap - spent;
+  if (normalCost <= remaining) return 'NORMAL';
+  if (lightCost <= remaining) return 'TRIM';
+  return 'PAUSE';
+}
+
 /**
  * @param {{
  *   bankroll:number, cost:number, p?:number, prize?:number, payoutPmf?:Array<{payout:number,prob:number}>,
  *   periods:number, paths?:number, seed?:number,
- *   activeRisk?:{enabled:boolean, downshiftMiss?:number, downshiftCost?:number, downshiftPmf?:Array, pauseMiss?:number, cooldownPeriods?:number}|null
+ *   spendCap?:{enabled:boolean, monthlyCap:number, periodsPerMonth?:number, lightCost?:number, lightPmf?:Array}|null
  * }} o
  */
 export function simulateBankroll({
-  bankroll, cost, p = 0, prize = 0, payoutPmf = null, periods, paths = 2000, seed = 1, activeRisk = null,
+  bankroll, cost, p = 0, prize = 0, payoutPmf = null, periods, paths = 2000, seed = 1, spendCap = null,
 }) {
   const rnd = mulberry32(seed);
   const baseCdf = buildCdf(payoutPmf, p, prize);
-  const useRisk = Boolean(activeRisk && activeRisk.enabled);
-  const downCost = useRisk ? Number(activeRisk.downshiftCost || cost) : cost;
-  const downCdf = useRisk && activeRisk.downshiftPmf ? buildCdf(activeRisk.downshiftPmf, p, prize) : baseCdf;
-  const downshiftMiss = useRisk ? Number(activeRisk.downshiftMiss ?? 4) : Infinity;
-  const pauseMiss = useRisk ? Number(activeRisk.pauseMiss ?? 8) : Infinity;
-  const cooldownLen = useRisk ? Number(activeRisk.cooldownPeriods ?? 3) : 0;
+  const useCap = Boolean(spendCap && spendCap.enabled);
+  const monthlyCap = useCap ? Number(spendCap.monthlyCap) : Infinity;
+  const perMonth = useCap ? Number(spendCap.periodsPerMonth ?? 30) : Infinity;
+  const lightCost = useCap ? Number(spendCap.lightCost || cost) : cost;
+  const lightCdf = useCap && spendCap.lightPmf ? buildCdf(spendCap.lightPmf, p, prize) : baseCdf;
 
   const stride = Math.max(1, Math.ceil(periods / 120));
   const sampleAt = [];
@@ -63,24 +70,19 @@ export function simulateBankroll({
     let miss = 0;
     let worst = 0;
     let dead = false;
-    let cooldown = 0;
-    let probe = false;
+    let monthSpent = 0;
     let si = 1;
     snap[0][i] = money;
 
     for (let t = 1; t <= periods; t++) {
+      if (useCap && (t - 1) % perMonth === 0) monthSpent = 0;
       if (!dead) {
-        if (useRisk && cooldown > 0) {
-          cooldown--;
+        const tier = useCap ? pickSpendTier(monthSpent, monthlyCap, cost, lightCost) : 'NORMAL';
+        if (tier === 'PAUSE') {
           totalPaused++;
-          if (cooldown === 0) {
-            miss = 0;
-            probe = true;
-          }
         } else {
-          const isDown = useRisk && (probe || miss >= downshiftMiss);
-          const curCost = isDown ? downCost : cost;
-          const curCdf = isDown ? downCdf : baseCdf;
+          const curCost = tier === 'TRIM' ? lightCost : cost;
+          const curCdf = tier === 'TRIM' ? lightCdf : baseCdf;
           if (money < curCost) {
             dead = true;
             ruined++;
@@ -88,16 +90,14 @@ export function simulateBankroll({
           } else {
             money -= curCost;
             totalSpent += curCost;
+            monthSpent += curCost;
             const pay = samplePmf(curCdf, rnd());
             money += pay;
-            const net = pay - curCost;
-            if (net < 0) {
+            if (pay - curCost < 0) {
               miss++;
               if (miss > worst) worst = miss;
-              if (useRisk && miss >= pauseMiss) cooldown = cooldownLen;
             } else {
               miss = 0;
-              probe = false;
             }
             if (money > peak) peak = money;
             const dd = peak - money;
@@ -148,9 +148,9 @@ export function simulateBankroll({
   };
 }
 
-/** 同一种子下双跑对比：无风控硬扛 vs 开启真实离散主动风控 */
-export function compareActiveRisk(baseOpts, activeRisk) {
-  const unguarded = simulateBankroll({ ...baseOpts, activeRisk: null });
-  const guarded = simulateBankroll({ ...baseOpts, activeRisk });
+/** 同一种子下双跑对比：不设上限 vs 月度花费上限 */
+export function compareSpendCap(baseOpts, spendCap) {
+  const unguarded = simulateBankroll({ ...baseOpts, spendCap: null });
+  const guarded = simulateBankroll({ ...baseOpts, spendCap });
   return { unguarded, guarded };
 }

@@ -50,14 +50,6 @@ export function renderWalkForward() {
       </tr>`;
   }));
 
-  setHtml('wf-tuning-tbody', wf.tuning_suggestions.map((t) => html`
-    <tr>
-      <td><strong>${t.area}</strong></td>
-      <td><code>${t.current_value}</code></td>
-      <td>${t.recommended_action}</td>
-      <td class="muted">${t.reason}</td>
-    </tr>`));
-
   setHtml('wf-daily-tbody', wf.daily_records.map((d) => html`
     <tr>
       <td>${d.issue}<br><span class="muted">${d.draw_date}</span></td>
@@ -86,7 +78,7 @@ export function renderStrategyArena() {
     return html`
       <tr>
         <td><strong>${s.name}</strong></td>
-        <td>${s.active_days} / ${s.paused_days} / ${s.downshift_days}</td>
+        <td>${s.active_days} / ${s.paused_days} / ${s.trim_days}</td>
         <td>${pct(s.hit_rate, 1)} / <span class="muted">${pct(s.theoretical_hit_prob, 1)}</span></td>
         <td>${s.profit_days} 期 (${pct(s.profit_rate, 1)} vs ${pct(s.theoretical_profit_prob, 1)})</td>
         <td>${s.total_cost_rmb} / ${s.total_payout_rmb} 元</td>

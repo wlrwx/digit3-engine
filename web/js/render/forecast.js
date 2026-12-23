@@ -15,11 +15,11 @@ export function renderStructuralPlays(b) {
   const plan = (b.budget_guard && b.budget_guard.action_plan) || {};
   const tag = $('structural-action-tag');
   tag.className = `tag ${plan.mode || 'NORMAL'}`;
-  tag.textContent = plan.mode ? `当前建议：${plan.mode}（${plan.recommended_budget_rmb ?? 0}元）` : '结构性优选';
+  tag.textContent = plan.mode ? `本期建议金额 ${plan.recommended_budget_rmb ?? 0} 元` : '结构性优选';
   const fc3dHint = b.config && b.config.code === 'pl3'
     ? ' · 提示：福彩3D 独有的 4元/8元官方和数（最低亏损率 45.25%）与 6元猜1D（65.7%命中）请点右上角「福彩3D (FC3D)」查看。'
     : '';
-  setText('structural-action-note', (plan.reason || '不靠选号预测，只通过结构化玩法与规则档位降低亏损率或提升命中率。') + fc3dHint);
+  setText('structural-action-note', '不靠选号预测，只通过结构化玩法降低亏损率或提升命中率。' + fc3dHint);
 
   setHtml('structural-plays-container', keys.map((k) => {
     const p = spMap[k];
@@ -27,7 +27,7 @@ export function renderStructuralPlays(b) {
     const lossRate = 1 - rtp;
     return html`
       <div class="card card--inset">
-        <h2><span>${p.name}</span><span class="tag OK">${p.tickets_count}注 / ${p.cost_rmb}元</span></h2>
+        <h2><span>${p.name}${k.includes('guess1d') ? '（奖级待核对）' : ''}</span><span class="tag ${k.includes('guess1d') ? 'WARN' : 'OK'}">${p.tickets_count}注 / ${p.cost_rmb}元</span></h2>
         <div class="chips">${(p.numbers || []).map((n) => html`<span class="chip">${n}</span>`)}</div>
         <p class="muted mt-6 m0">命中率 ${pct(p.theoretical_hit_prob, 1)} · 净盈利概率 ${pct(p.theoretical_profit_prob || 0, 1)} · 精确返奖率 <strong>${pct(rtp, 2)}</strong>（亏损率 ${pct(lossRate, 2)}）· σ=±${Number(p.exact_sigma_rmb || 0).toFixed(1)}元</p>
         <p class="muted mt-6 m0">${p.rationale}</p>

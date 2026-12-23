@@ -314,7 +314,12 @@ export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx =
   };
 }
 
-/** 标记帕累托非支配解（目标：lossRate↓, hitProb↑, sigma↓）与原型标签 */
+/** 不进榜单的退化组合：永远赚不到钱，或多半只是拿回一部分本金 */
+export const isDegenerate = (x) => x.profitProb <= 1e-9 || (x.hitProb >= 0.5 && x.profitProb < 0.05);
+
+const winProb = (x) => x.profitProb ?? x.hitProb;
+
+/** 标记帕累托非支配解（目标：lossRate↓, 盈利概率↑, sigma↓）与原型标签 */
 export function markPareto(list) {
   const eps = 1e-9;
   for (const a of list) {
@@ -323,9 +328,9 @@ export function markPareto(list) {
       if (b === a) continue;
       if (
         b.lossRate <= a.lossRate + eps &&
-        b.hitProb >= a.hitProb - eps &&
+        winProb(b) >= winProb(a) - eps &&
         b.sigma <= a.sigma + eps &&
-        (b.lossRate < a.lossRate - eps || b.hitProb > a.hitProb + eps || b.sigma < a.sigma - eps)
+        (b.lossRate < a.lossRate - eps || winProb(b) > winProb(a) + eps || b.sigma < a.sigma - eps)
       ) {
         dominated = true;
         break;
@@ -335,9 +340,9 @@ export function markPareto(list) {
     a.archetypes = [];
   }
   if (list.length) {
-    const minLoss = [...list].sort((a, b) => a.lossRate - b.lossRate || b.hitProb - a.hitProb || a.sigma - b.sigma)[0];
-    const maxHit = [...list].sort((a, b) => b.hitProb - a.hitProb || a.lossRate - b.lossRate || a.sigma - b.sigma)[0];
-    const lowVar = [...list].sort((a, b) => a.sigma - b.sigma || a.lossRate - b.lossRate || b.hitProb - a.hitProb)[0];
+    const minLoss = [...list].sort((a, b) => a.lossRate - b.lossRate || winProb(b) - winProb(a) || a.sigma - b.sigma)[0];
+    const maxHit = [...list].sort((a, b) => winProb(b) - winProb(a) || a.lossRate - b.lossRate || a.sigma - b.sigma)[0];
+    const lowVar = [...list].sort((a, b) => a.sigma - b.sigma || a.lossRate - b.lossRate || winProb(b) - winProb(a))[0];
     minLoss.archetypes.push('min_loss');
     maxHit.archetypes.push('max_hit');
     lowVar.archetypes.push('low_variance');
@@ -347,13 +352,13 @@ export function markPareto(list) {
 
 const SORTERS = {
   rtp: (a, b) => b.rtp - a.rtp || b.hitProb - a.hitProb || a.sigma - b.sigma,
-  hit: (a, b) => b.hitProb - a.hitProb || b.rtp - a.rtp || a.sigma - b.sigma,
+  hit: (a, b) => winProb(b) - winProb(a) || b.rtp - a.rtp || a.sigma - b.sigma,
   sigma: (a, b) => a.sigma - b.sigma || b.rtp - a.rtp,
 };
 
 export function rankCandidates(cands, { budget, promo = false, sortKey = 'rtp', allocMode = 'coverage', paretoOnly = false, ctx = {} }) {
   const evaluated = markPareto(
-    cands.map((c) => evaluate(c, budget, promo, allocMode, ctx)).filter(Boolean),
+    cands.map((c) => evaluate(c, budget, promo, allocMode, ctx)).filter((x) => x && !isDegenerate(x)),
   );
   const filtered = paretoOnly ? evaluated.filter((x) => x.isPareto) : evaluated;
   return filtered.sort(SORTERS[sortKey] || SORTERS.rtp);
