@@ -59,4 +59,5 @@
 
 ## 4. 构建产物（不入库）
 - `web/data/latest.json`：由 `python -m engine.main` 生成，**已加入 `.gitignore`**，仅作为 GitHub Pages artifact 上传。
+- `v0.8` 升级后新增/调整字段：`strategy_config.monthly_spend_cap_rmb`（按彩种月度花费上限，`pl3: 620 / fc3d: 248`），各彩种下的 `today`（当期建议卡片，停手期 `cost_rmb=0`、`pick=null`，旧规则锁盘过渡期带 `legacy_rule=true`）与 `advice_ledger`（从开奖前锁盘快照推导的“按建议执行”账本）。
 - 因此本地预览前必须先跑一次 `python -m engine.main`，否则页面会因为 `fetch('./data/latest.json')` 失败而提示。

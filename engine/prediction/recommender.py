@@ -274,7 +274,7 @@ def generate_recommendations(
                 "exact_sigma_rmb": g1d3["exact_sigma_rmb"],
                 "payout_pmf": g1d3["payout_pmf"],
                 "within_budget": 6 <= params.budget_cap_rmb,
-                "rationale": f"选取参考码 {g1d3_digits} 各投 1 注猜1D（6 元），65.7% 期数有返奖，精确 RTP 52.0%。",
+                "rationale": f"选取参考码 {g1d3_digits} 各投 1 注猜1D（6 元），65.7% 期数有返奖，精确 RTP 52.0%（全国规则已核实，实际开通以本省为准）。",
             },
             "fc3d_guess1d_1": {
                 "play_id": "fc3d_guess1d_1",
@@ -290,7 +290,7 @@ def generate_recommendations(
                 "exact_sigma_rmb": g1d1["exact_sigma_rmb"],
                 "payout_pmf": g1d1["payout_pmf"],
                 "within_budget": 2 <= params.budget_cap_rmb,
-                "rationale": f"单码 {g1d1_digits[0]} 猜1D（2 元），供高命中策略收尾使用。",
+                "rationale": f"单码 {g1d1_digits[0]} 猜1D（2 元），供高命中策略收尾使用（全国规则已核实，实际开通以本省为准）。",
             },
         }
     else:

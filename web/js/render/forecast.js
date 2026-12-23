@@ -27,7 +27,7 @@ export function renderStructuralPlays(b) {
     const lossRate = 1 - rtp;
     return html`
       <div class="card card--inset">
-        <h2><span>${p.name}${k.includes('guess1d') ? '（奖级待核对）' : ''}</span><span class="tag ${k.includes('guess1d') ? 'WARN' : 'OK'}">${p.tickets_count}注 / ${p.cost_rmb}元</span></h2>
+        <h2><span>${p.name}</span><span class="tag OK">${p.tickets_count}注 / ${p.cost_rmb}元</span></h2>
         <div class="chips">${(p.numbers || []).map((n) => html`<span class="chip">${n}</span>`)}</div>
         <p class="muted mt-6 m0">命中率 ${pct(p.theoretical_hit_prob, 1)} · 净盈利概率 ${pct(p.theoretical_profit_prob || 0, 1)} · 精确返奖率 <strong>${pct(rtp, 2)}</strong>（亏损率 ${pct(lossRate, 2)}）· σ=±${Number(p.exact_sigma_rmb || 0).toFixed(1)}元</p>
         <p class="muted mt-6 m0">${p.rationale}</p>

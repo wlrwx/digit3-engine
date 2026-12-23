@@ -47,7 +47,7 @@ class TestRtpTable(unittest.TestCase):
 
     def test_basis_is_labelled_honestly(self) -> None:
         plays = _by_id(build_rtp_table("fc3d", CFG["fc3d"]))
-        for pid in ("zhixuan", "zu3", "zu6"):
+        for pid in ("zhixuan", "zu3", "zu6", "guess_1d"):
             self.assertTrue(plays[pid]["verified"])
         for pid in ("tongxuan", "tractor", "guess_triple", "baoxuan3", "guess_size"):
             self.assertFalse(plays[pid]["verified"], pid)

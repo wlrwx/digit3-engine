@@ -11,12 +11,13 @@ data/fc3d/ledger.csv，以及 arena / selfcheck / budget_guard 的
 Actions 产物读，不要指望仓库内有。
 
 禁触（改了等于改考卷）：engine/backtest/、engine/review/ledger.py、
+engine/review/advice.py（按建议执行账本，由锁盘快照推导）、
 engine/integrity/lock_chain.py、engine/selfcheck.py、engine/sources/、
-engine/strategy/ 下精确 PMF 与风控状态机、data/ 下 draws.csv /
+engine/strategy/ 下精确 PMF 与月度花费上限风控（budget_guard.py）、data/ 下 draws.csv /
 snapshots/ / ledger.csv、锁盘快照、EXPERIMENT_REGISTRY 历史条目。
 
 允许改动：config/strategy.json 取值、
-engine/prediction/strategies.py 新增策略分支（不删改既有 6 策略）、
+engine/prediction/strategies.py 新增策略分支（不删改既有 4 策略：uniform_zu6_baseline / model_zu6_s75 / structural_min_loss / active_risk_paced）、
 docs/EXPERIMENT_REGISTRY.md 追加新条目（只追加，不改历史）。
 本仓库无 evolution/ 目录，候选区用 PR 描述承载，不要凭空建目录。
 
