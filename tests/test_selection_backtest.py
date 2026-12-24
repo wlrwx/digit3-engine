@@ -4,7 +4,7 @@ import unittest
 from datetime import date, timedelta
 from pathlib import Path
 
-from research.selection_backtest import WARMUP, load, strategy_table
+from research.selection_backtest import WARMUP, analyse, load, strategy_table
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -38,6 +38,9 @@ class SelectionBacktestTest(unittest.TestCase):
         result = json.loads((ROOT / "web" / "data" / "selection_backtest.json").read_text(encoding="utf-8"))
         for lottery in ("pl3", "fc3d"):
             self.assertEqual(result[lottery]["draws"], len(load(lottery)))
+            # 完整重算一遍：脚本在当前 Python 版本可运行，且发布结果可复现
+            fresh = json.loads(json.dumps(analyse(lottery)))
+            self.assertEqual(fresh, result[lottery])
 
 
 if __name__ == "__main__":

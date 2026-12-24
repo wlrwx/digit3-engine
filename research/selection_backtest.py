@@ -107,7 +107,11 @@ def omission_table(draws):
                         hit[i] += draws[t][2][p] == d
                         break
     labels = [str(lo) if lo == hi else (f"{lo} 以上" if hi is None else f"{lo}–{hi}") for lo, hi in OMISSION_BUCKETS]
-    return [{"gap": label, "samples": n, "next_hit": h / n} for label, n, h in zip(labels, seen, hit, strict=True)]
+    return [{"gap": label, "samples": n, "next_hit": h / n} for label, n, h in zip(labels, seen, hit)]
+
+
+def popcount(mask: int) -> int:
+    return bin(mask).count("1")  # int.bit_count 需要 3.10，项目支持 3.9
 
 
 def mine_rules(draws):
@@ -146,15 +150,15 @@ def mine_rules(draws):
     rules = []
     for name in sorted(features):
         a = features[name] & first_mask
-        size = a.bit_count()
+        size = popcount(a)
         if size < MIN_RULE_SAMPLES:
             continue
         b = features[name] & second_mask
         for p in range(3):
             for d in range(10):
-                rate = (a & outcome[p][d]).bit_count() / size
+                rate = popcount(a & outcome[p][d]) / size
                 z = (rate - 0.1) / math.sqrt(0.09 / size)
-                after = (b & outcome[p][d]).bit_count() / b.bit_count() if b else None
+                after = popcount(b & outcome[p][d]) / popcount(b) if b else None
                 rules.append((z, f"{name} → 第{p + 1}位出{d}", rate, after))
     rules.sort(key=lambda r: (-r[0], r[1]))
     top = rules[:TOP_RULES]
@@ -162,8 +166,8 @@ def mine_rules(draws):
     return {
         "rules": len(rules),
         "top_n": len(top),
-        "first_half": sum(r[2] for r in top) / len(top),
-        "second_half": sum(checked) / len(checked),
+        "first_half": math.fsum(r[2] for r in top) / len(top),
+        "second_half": math.fsum(checked) / len(checked),
         "examples": [{"rule": r[1], "first_half": r[2], "second_half": r[3]} for r in top[:5]],
     }
 
@@ -175,7 +179,7 @@ def digit_frequency(draws):
         counts = [0] * 10
         for _, _, nums in draws:
             counts[nums[p]] += 1
-        chi2 = sum((c - n / 10) ** 2 / (n / 10) for c in counts)
+        chi2 = math.fsum((c - n / 10) ** 2 / (n / 10) for c in counts)
         positions.append({"share": [c / n for c in counts], "chi2": chi2})
     return positions
 
