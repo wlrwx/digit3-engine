@@ -137,6 +137,35 @@
     </section>
 
     <section id="tab-checks" role="tabpanel" aria-labelledby="tab-btn-checks" hidden>
+      <div class="card" id="research-card" hidden>
+        <h2><span>选号方法历史回测（完整历史 · 热号 / 冷号 / 遗漏 / 规律挖掘）</span><span class="tag">样本外对照</span></h2>
+        <p class="muted mb-8" id="research-scope"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>选号方法</th><th>单位置命中率</th><th>比随机</th><th>z 值</th><th>27 注直选中奖率（随机 2.70%）</th></tr></thead>
+            <tbody id="research-strategy-tbody"></tbody>
+          </table>
+        </div>
+        <p class="muted mt-6">两个彩种合计比较了 34 次，纯随机下出现个别 |z| 约 2 的结果是正常的。</p>
+        <h3 class="mt-6">遗漏越久越容易开出吗？</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>此前遗漏期数</th><th>下一期开出率（随机 10%）</th><th>样本数</th></tr></thead>
+            <tbody id="research-omission-tbody"></tbody>
+          </table>
+        </div>
+        <h3 class="mt-6">为什么总能"研究出规律"</h3>
+        <p class="muted mb-8" id="research-mining-note"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>前半段最好的规则</th><th>前半段命中</th><th>后半段命中</th></tr></thead>
+            <tbody id="research-mining-tbody"></tbody>
+          </table>
+        </div>
+        <p class="muted mt-6" id="research-hindsight"></p>
+        <p class="muted mt-6">结论：在这份历史上，没有测出任何能持续提高命中率的选号方法。热号、冷号、遗漏可以用来决定买哪些号，但不应期待它们比机选中得多。</p>
+      </div>
+
       <div class="card">
         <h2>
           <span id="wf-summary-title">多期逐日滚动回测汇总（策略 vs 随机机选基准）</span>

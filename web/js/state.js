@@ -2,6 +2,7 @@
 
 export const state = {
   data: null,          // latest.json
+  research: null,      // selection_backtest.json
   lottery: 'pl3',
   tab: 'today',
   wfWindow: '10',

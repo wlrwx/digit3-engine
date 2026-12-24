@@ -361,7 +361,7 @@ def build_site(root_dir: Path, lock: bool = True) -> Path:
     }
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.9.1",
+        "version": "0.10.0",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "strategy_config": {
