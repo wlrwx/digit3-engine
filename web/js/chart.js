@@ -69,6 +69,24 @@ export function renderEquityChart(wf) {
     </svg>`);
 }
 
+/** 与排在前面的策略逐项相同的策略 → { 重复者: 原策略 } */
+export function duplicateStrategies(win) {
+  const curve = (win && win.equity_curve) || [];
+  const sums = (win && win.strategy_summaries) || {};
+  const key = (sid) => JSON.stringify([
+    sums[sid]?.total_cost_rmb, sums[sid]?.total_payout_rmb,
+    curve.map((pt) => (pt.cum_net || {})[sid]),
+  ]);
+  const seen = new Map();
+  const out = {};
+  for (const sid of (win && win.strategy_order) || []) {
+    const k = key(sid);
+    if (seen.has(k)) out[sid] = seen.get(k);
+    else seen.set(k, sid);
+  }
+  return out;
+}
+
 /** 4 策略 Arena 累计净盈亏曲线 */
 export function renderArenaChart(arenaWin) {
   const curve = (arenaWin && arenaWin.equity_curve) || [];
@@ -79,7 +97,9 @@ export function renderArenaChart(arenaWin) {
   }
   const order = arenaWin.strategy_order || [];
   const sums = arenaWin.strategy_summaries || {};
-  setHtml('arena-chart-legend', order.map((sid) => {
+  const dup = duplicateStrategies(arenaWin);
+  const drawn = order.filter((sid) => !dup[sid]);
+  setHtml('arena-chart-legend', drawn.map((sid) => {
     const s = sums[sid] || {};
     return html`<span><i class="dot" style="--dot:${s.color || '#94a3b8'}"></i>${s.name || sid}</span>`;
   }));
@@ -101,7 +121,7 @@ export function renderArenaChart(arenaWin) {
   const f = (n) => n.toFixed(1);
   const zeroY = y(0);
 
-  const lines = order.map((sid) => {
+  const lines = drawn.map((sid) => {
     const s = sums[sid] || {};
     const pts = curve.map((pt, i) => `${f(x(i))},${f(y(Number((pt.cum_net || {})[sid] || 0)))}`).join(' ');
     return html`<polyline fill="none" stroke="${s.color || '#94a3b8'}" stroke-width="${s.dashed ? 1.6 : 2}"

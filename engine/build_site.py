@@ -7,7 +7,7 @@ from engine.backtest.arena import run_strategy_arena
 from engine.backtest.experiments import run_all_experiments
 from engine.backtest.statistics import run_randomness_baseline
 from engine.backtest.walk_forward import run_walk_forward_backtest
-from engine.integrity.lock_chain import list_snapshots, lock_decision_snapshot
+from engine.integrity.lock_chain import list_snapshots, load_snapshot, lock_decision_snapshot
 from engine.prediction.morphology import classify_combo, filter_combos
 from engine.prediction.recommender import RecommenderParams, generate_recommendations
 from engine.prediction.stats import (
@@ -70,7 +70,7 @@ COVERAGE_CHECKLIST = {
 }
 
 
-def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
+def build_lottery_bundle(root_dir: Path, lottery: str, lock: bool = True) -> Dict[str, object]:
     lottery_cfgs = load_lottery_configs(root_dir)
     strategy_cfg = load_strategy_config(root_dir)
     cfg = lottery_cfgs[lottery]
@@ -174,31 +174,33 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
     )
 
     # 将下期五大玩法及结构性优势方案纳入 SHA-256 锁盘快照（不改写已有快照）
-    snapshot = lock_decision_snapshot(
-        root_dir,
-        lottery,
-        next_issue,
-        {
-            "radars": radars,
-            "plays": {
-                pid: {
-                    "numbers": pobj["numbers"],
-                    "tickets_count": pobj["tickets_count"],
-                    "cost_rmb": pobj["cost_rmb"],
-                }
-                for pid, pobj in next_forecast["plays"].items()
-            },
-            "structural_plays": {
-                sp_id: {
-                    k: sp_obj[k]
-                    for k in ("name", "numbers", "target_sums", "digits", "tickets_count", "cost_rmb")
-                    if k in sp_obj
-                }
-                for sp_id, sp_obj in (next_forecast.get("structural_plays") or {}).items()
-            },
-            "action_plan": budget_check["action_plan"],
+    strategies = {
+        "radars": radars,
+        "plays": {
+            pid: {
+                "numbers": pobj["numbers"],
+                "tickets_count": pobj["tickets_count"],
+                "cost_rmb": pobj["cost_rmb"],
+            }
+            for pid, pobj in next_forecast["plays"].items()
         },
-    )
+        "structural_plays": {
+            sp_id: {
+                k: sp_obj[k]
+                for k in ("name", "numbers", "target_sums", "digits", "tickets_count", "cost_rmb")
+                if k in sp_obj
+            }
+            for sp_id, sp_obj in (next_forecast.get("structural_plays") or {}).items()
+        },
+        "action_plan": budget_check["action_plan"],
+    }
+    snapshot = load_snapshot(root_dir, lottery, next_issue)
+    if snapshot is None and lock:
+        snapshot = lock_decision_snapshot(root_dir, lottery, next_issue, strategies)
+    unlocked = snapshot is None
+    if unlocked:
+        # 只读构建：只做预览，不伪造锁盘时间与哈希
+        snapshot = {"target_issue": next_issue, "strategies": strategies, "sha256": "", "locked_at_utc": None}
 
     # 页面展示的建议必须等于开奖前锁进快照的那一份（花费也按它累计）
     locked_plan = (snapshot.get("strategies") or {}).get("action_plan")
@@ -214,6 +216,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
         "legacy_rule": plan.get("rule") != "spend_cap",
         "reason": plan.get("reason"),
         "cost_rmb": cost,
+        "unlocked": unlocked,
         "pick": None,
     }
     if pick and cost:
@@ -345,7 +348,7 @@ def build_lottery_bundle(root_dir: Path, lottery: str) -> Dict[str, object]:
     }
 
 
-def build_site(root_dir: Path) -> Path:
+def build_site(root_dir: Path, lock: bool = True) -> Path:
     now_bj = datetime.now(BEIJING_TZ).strftime("%Y-%m-%d %H:%M:%S CST")
     strategy_cfg = load_strategy_config(root_dir)
     promo_cfg = strategy_cfg.get("bonus_promo") or {}
@@ -358,7 +361,7 @@ def build_site(root_dir: Path) -> Path:
     }
     payload = {
         "project": "Digit3 Engine",
-        "version": "0.9.0",
+        "version": "0.9.1",
         "disclaimer": "仅用于概率统计研究与虚拟记账验证，不构成投注建议，不承诺任何准确率或收益。",
         "generated_at_beijing": now_bj,
         "strategy_config": {
@@ -368,8 +371,8 @@ def build_site(root_dir: Path) -> Path:
             "demo_promo_uplift": demo_uplift,
         },
         "lotteries": {
-            "pl3": build_lottery_bundle(root_dir, "pl3"),
-            "fc3d": build_lottery_bundle(root_dir, "fc3d"),
+            "pl3": build_lottery_bundle(root_dir, "pl3", lock=lock),
+            "fc3d": build_lottery_bundle(root_dir, "fc3d", lock=lock),
         },
     }
     out_dir = root_dir / "web" / "data"

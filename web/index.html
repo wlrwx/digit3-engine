@@ -371,6 +371,7 @@
               <option value="rtp">返奖率（亏得最少）</option>
               <option value="hit">盈利概率（赚钱最频繁）</option>
               <option value="sigma">波动最小（体感最稳）</option>
+              <option value="month">买 31 期后仍盈利的概率</option>
             </select>
           </label>
           <label class="ctrl">派奖 / 帕累托筛选
@@ -381,7 +382,7 @@
         <div id="opt-result"></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>#</th><th>玩法</th><th>花费</th><th>命中率</th><th>盈利概率</th><th>返奖率 / 亏损率</th><th>期望亏损/期</th><th>精确 σ</th><th>帕累托 / 可信度</th></tr></thead>
+            <thead><tr><th>#</th><th>玩法</th><th>花费</th><th>命中率</th><th>盈利概率</th><th>31 期后仍盈利</th><th>返奖率 / 亏损率</th><th>期望亏损/期</th><th>精确 σ</th><th>帕累托 / 可信度</th></tr></thead>
             <tbody id="opt-tbody"></tbody>
           </table>
         </div>
@@ -421,6 +422,7 @@
           <label class="ctrl">风控与加奖选项
             <span class="inline-check"><input type="checkbox" id="sim-promo" /> 每期按加奖计</span>
             <span class="inline-check"><input type="checkbox" id="sim-spend-cap" checked /> 对比月度花费上限</span>
+            <input type="number" id="sim-cap-value" min="0" step="10" placeholder="默认用规则上限" aria-label="模拟用的月度上限（元）" />
           </label>
           <label class="ctrl">&nbsp;
             <button type="button" class="btn" id="sim-run" data-action="sim-run">重新模拟</button>

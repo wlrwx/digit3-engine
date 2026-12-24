@@ -57,9 +57,9 @@ export function renderOptimizer() {
   const maxRtp = Math.max(...allRanked.map((r) => r.rtp));
   setHtml('opt-result', html`
     <div class="callout">
-      <strong>按${{ rtp: '返奖率（最低亏损）', hit: '盈利概率', sigma: '最低波动' }[sortKey]}排序，首选：${best.name}</strong>
+      <strong>按${{ rtp: '返奖率（最低亏损）', hit: '盈利概率', sigma: '最低波动', month: '31 期后仍盈利概率' }[sortKey]}排序，首选：${best.name}</strong>
       （花费 ${best.spend} 元${best.n > 1 ? ` · ${best.n} 注` : ''}${best.modeNote ? ` · ${best.modeNote}` : ''}，命中率 ${pct(best.hitProb, 1)}，盈利概率 ${pct(best.profitProb, 1)}，返奖率 ${pct(best.rtp, 2)}，亏损率 ${pct(best.lossRate, 2)}，σ=±${best.sigma.toFixed(1)} 元）。<br>
-      <span class="muted">当前候选返奖率跨度 ${pct(minRtp, 2)} ~ ${pct(maxRtp, 2)}：选对玩法每 ${best.spend} 元预算期望少亏约 <strong>${(best.spend * (maxRtp - minRtp)).toFixed(2)} 元</strong>，但数学期望仍为负。首选只取官方表已核对的玩法；从不盈利或几乎只能拿回部分本金的组合已过滤。</span>
+      <span class="muted">当前候选返奖率跨度 ${pct(minRtp, 2)} ~ ${pct(maxRtp, 2)}：选对玩法每 ${best.spend} 元预算期望少亏约 <strong>${(best.spend * (maxRtp - minRtp)).toFixed(2)} 元</strong>，但数学期望仍为负。号码怎么挑不改变这些数字，买法才改变：同样的亏损率下，单次奖金越高的买法整月盈利的机会通常越大，中奖次数越少。首选只取官方表已核对的玩法；从不盈利或几乎只能拿回部分本金的组合已过滤。</span>
     </div>`);
 
   setHtml('opt-tbody', ranked.slice(0, 18).map((r, i) => {
@@ -73,6 +73,7 @@ export function renderOptimizer() {
         <td>${r.n > 1 ? `${r.n} 注 / ` : ''}${r.spend} 元</td>
         <td>${pct(r.hitProb, 1)}</td>
         <td>${pct(r.profitProb, 1)}</td>
+        <td>${pct(r.monthProfit, 1)}</td>
         <td><strong>${pct(r.rtp, 2)}</strong><br><span class="muted">亏 ${pct(r.lossRate, 2)}</span></td>
         <td class="neg">-${r.expectedLoss.toFixed(2)} 元</td>
         <td>±${r.sigma.toFixed(1)} 元</td>
@@ -178,7 +179,9 @@ export function runSimulation() {
   const ctx = optimizerCtx(b);
   const promo = $('sim-promo').checked;
   const useCap = $('sim-spend-cap') ? $('sim-spend-cap').checked : false;
-  const monthlyCap = (sc.monthly_spend_cap_rmb || {})[state.lottery] ?? (state.lottery === 'fc3d' ? 248 : 620);
+  const ruleCap = (sc.monthly_spend_cap_rmb || {})[state.lottery] ?? (state.lottery === 'fc3d' ? 248 : 620);
+  const typed = $('sim-cap-value') ? $('sim-cap-value').value.trim() : '';
+  const monthlyCap = typed === '' ? ruleCap : Math.max(0, Number(typed) || 0);
   const e = evaluate(c, Math.max(c.cost, 1e9), promo, 'coverage', ctx);
   const bankroll = num('sim-bankroll', 1000);
   const periods = Math.min(2000, Math.round(num('sim-periods', 200)));
@@ -205,9 +208,12 @@ export function runSimulation() {
     sim = cmp.unguarded;
     guarded = cmp.guarded;
     const perYuan = (x) => (x.meanSpent > 0 ? (bankroll - x.meanFinal) / x.meanSpent : 0);
-    setHtml('sim-compare-note', html`
+    // 上限一次都没触发时两条线重合，不画对照线，只说明原因
+    if (guarded.meanPausedPeriods === 0 && Math.abs(guarded.meanSpent - sim.meanSpent) < 0.5) guarded = null;
+    setHtml('sim-compare-note', !guarded ? html`
+      <div class="callout">月度上限 ${monthlyCap} 元在当前买法下一次都没触发（按每月 30 期），两种走势相同。想看限额效果，请填一个更小的上限。</div>` : html`
       <div class="callout">
-        <strong>月度花费上限 ${monthlyCap} 元对照（按每月 30 期；绿线 vs 蓝线，收尾档：${ds.label} ${ds.lightCost}元）：</strong>
+        <strong>月度花费上限 ${monthlyCap} 元对照（按每月 30 期；绿线 vs 蓝线，收尾档：${ds.label}，${ds.lightCost} 元）：</strong>
         平均花费 <strong>${Math.round(sim.meanSpent)} → ${Math.round(guarded.meanSpent)} 元</strong>，
         中位终值 <strong>${Math.round(sim.medianFinal)} → ${Math.round(guarded.medianFinal)} 元</strong>，
         破产概率 <strong>${pct(sim.ruinProb, 1)} → ${pct(guarded.ruinProb, 1)}</strong>，

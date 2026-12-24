@@ -1,7 +1,7 @@
 import { html, setHtml, setText, $, pct, signed } from '../utils.js';
 import { state, currentBundle } from '../state.js';
 import { PLAY_ORDER_FORECAST } from '../constants.js';
-import { renderArenaChart, renderEquityChart } from '../chart.js';
+import { duplicateStrategies, renderArenaChart, renderEquityChart } from '../chart.js';
 
 function verdictBadge(s) {
   if (s.within_random_band !== false) return html`<span class="tag OK">与随机无异</span>`;
@@ -72,12 +72,13 @@ export function renderStrategyArena() {
   renderArenaChart(win);
 
   const order = win.strategy_order || [];
+  const dup = duplicateStrategies(win);
   setHtml('arena-tbody', order.map((sid) => {
     const s = win.strategy_summaries[sid];
     const saved = Number(s.saved_loss_vs_baseline_rmb || 0);
     return html`
       <tr>
-        <td><strong>${s.name}</strong></td>
+        <td><strong>${s.name}</strong>${dup[sid] ? html`<br><span class="muted">本窗口与「${win.strategy_summaries[dup[sid]].name}」完全相同，图上只画一条</span>` : ''}</td>
         <td>${s.active_days} / ${s.paused_days} / ${s.trim_days}</td>
         <td>${pct(s.hit_rate, 1)} / <span class="muted">${pct(s.theoretical_hit_prob, 1)}</span></td>
         <td>${s.profit_days} 期 (${pct(s.profit_rate, 1)} vs ${pct(s.theoretical_profit_prob, 1)})</td>

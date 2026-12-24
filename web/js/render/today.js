@@ -12,11 +12,17 @@ const MODE_LABELS = {
   DOWNSHIFT: ['降档', 'DOWNSHIFT'],
 };
 
+/** 开奖日北京时间 21:00 停售；之后到下次构建前，页面上的"本期"已经过时 */
+export function isIssueClosed(drawDate, now = new Date()) {
+  return now.getTime() >= Date.parse(`${drawDate}T21:00:00+08:00`);
+}
+
 export function renderToday(b) {
   const t = b.today;
   const g = b.budget_guard;
   if (!t || !g) return;
-  const [label, tone] = MODE_LABELS[t.mode] || [t.mode, 'NORMAL'];
+  const closed = isIssueClosed(t.draw_date);
+  const [label, tone] = closed ? ['已停售', 'WARN'] : MODE_LABELS[t.mode] || [t.mode, 'NORMAL'];
   const pick = t.pick;
   $('today-card').classList.toggle('blocked', !t.cost_rmb);
   // 停手期不展示任何选号
@@ -24,7 +30,8 @@ export function renderToday(b) {
 
   setHtml('today-card', html`
     <h2><span>第 ${t.issue} 期 · ${t.draw_date} 开奖</span><span class="tag ${tone}">${label}</span></h2>
-    <p class="today-verdict">${t.cost_rmb ? html`本期建议：${pick ? pick.name : '—'} · ${t.cost_rmb} 元` : '本期建议：不买（0 元）'}</p>
+    <p class="today-verdict">${closed ? '本期已停售，等待开奖结果同步' : t.cost_rmb ? html`本期建议：${pick ? pick.name : '—'} · ${t.cost_rmb} 元` : '本期建议：不买（0 元）'}</p>
+    ${closed && pick ? html`<p class="muted m0">停售前的建议：${pick.name} · ${t.cost_rmb} 元</p>` : ''}
     ${pick ? html`<div class="chips">${pick.labels.map((n) => html`<span class="chip">${n}</span>`)}</div>` : ''}
     <div class="kpi-row">
       ${kpi(`本月(${g.target_month})已花 / 上限`, `${g.month_spent_rmb} / ${g.monthly_spend_cap_rmb} 元`)}
@@ -32,7 +39,7 @@ export function renderToday(b) {
       ${pick ? kpi('本期期望亏损', `${pick.expected_loss_rmb} 元`) : ''}
       ${pick ? kpi('命中率', pct(pick.hit_prob, 1)) : ''}
     </div>
-    <p class="muted m0">${t.legacy_rule ? '本期在旧风控规则下已开奖前锁定，新规则从下一次锁盘起生效。' : ''}${t.reason || ''}
+    <p class="muted m0">${t.unlocked ? '本期尚未锁盘，以下仅为预览，不计入花费。' : ''}${t.legacy_rule ? '本期在旧风控规则下已开奖前锁定，新规则从下一次锁盘起生效。' : ''}${t.reason || ''}
       虚拟记账，号码没有预测力，单期上限 ${g.budget_cap_rmb} 元，不倍投。</p>`);
 }
 

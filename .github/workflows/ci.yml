@@ -28,7 +28,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
       - name: Run web unit tests (filter logic)
-        run: node --test tests/web/filter.test.mjs tests/web/stats_sim.test.mjs
+        run: node --test tests/web/filter.test.mjs tests/web/stats_sim.test.mjs tests/web/followups.test.mjs
 
       - name: Run pipeline dry check
         run: python -m engine.main --lottery all
