@@ -7,6 +7,7 @@ import { renderWalkForward, renderStrategyArena } from './render/backtest.js';
 import { renderTemplates, renderRtpTable, recalcFilter, copyFilteredNumbers } from './render/workbench.js';
 import { renderPositionStats, renderDraws, renderHalfPack, renderRandomness, renderExperiments } from './render/history.js';
 import { renderVirtualLedger } from './render/ledger.js';
+import { renderResearch } from './render/research.js';
 import { renderScienceNote } from './render/science.js';
 import { renderToday, renderAdviceLedger } from './render/today.js';
 import { renderOptimizerTab, renderOptimizer, runSimulation } from './render/optimizer.js';
@@ -38,6 +39,7 @@ function render() {
   renderHalfPack(b);
   renderRandomness(b);
   renderExperiments(b);
+  renderResearch(state.research, state.lottery);
   renderVirtualLedger();
   recalcFilter();
   renderOptimizerTab();
@@ -133,6 +135,13 @@ async function init() {
     return;
   }
   renderFooterBuild(state.data);
+  // 研究结果是附加内容：缺失时只隐藏该卡片，不影响主页面
+  try {
+    const res = await fetch('./data/selection_backtest.json');
+    if (res.ok) state.research = await res.json();
+  } catch (err) {
+    console.warn('历史回测结果未加载', err);
+  }
   setLottery(state.lottery);
   setTab(tab || 'today');
 }
