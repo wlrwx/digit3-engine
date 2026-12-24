@@ -275,6 +275,33 @@ function resolveScaledPmf(c, maxN, promo, promoUplift, allocMode, covTables) {
  * @param {'coverage'|'multiplier'} allocMode
  * @param {{coverageTables?: object, promoUplift?: object}} ctx
  */
+/** 同一买法连续买 periods 期后，总奖金大于总投入的精确概率（对单期 PMF 做卷积） */
+export function monthProfitProb(payoutPmf, spend, periods = 31) {
+  if (!Array.isArray(payoutPmf) || !payoutPmf.length || periods <= 0) return 0;
+  const threshold = spend * periods;
+  const rows = payoutPmf
+    .map((r) => ({ payout: Number(r.payout || 0), prob: Number(r.prob || 0) }))
+    .filter((r) => r.prob > 0);
+  const maxPayout = rows.reduce((m, r) => Math.max(m, r.payout), 0);
+  if (maxPayout * periods <= threshold) return 0;
+  let dist = new Map([[0, 1]]);
+  let winProb = 0;
+  for (let t = 0; t < periods; t++) {
+    const remMax = maxPayout * (periods - 1 - t);
+    const next = new Map();
+    for (const [total, q] of dist) {
+      for (const row of rows) {
+        const p = q * row.prob;
+        const v = total + row.payout;
+        if (v > threshold) winProb += p;
+        else if (v + remMax > threshold) next.set(v, (next.get(v) || 0) + p);
+      }
+    }
+    dist = next;
+  }
+  return winProb;
+}
+
 export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx = {}) {
   if (!Number.isFinite(budget) || c.cost > budget) return null;
   const promoUplift = ctx.promoUplift || PROMO_BONUS;
@@ -304,6 +331,7 @@ export function evaluate(c, budget, promo = false, allocMode = 'coverage', ctx =
     pAny: m.hitProb,
     hitProb: m.hitProb,
     profitProb: m.profitProb,
+    monthProfit: monthProfitProb(pmf, spend),
     expectedLoss: m.expectedLoss,
     sigma: m.sigma,
     p95Miss: m.p95Miss,
@@ -351,6 +379,7 @@ export function markPareto(list) {
 }
 
 const SORTERS = {
+  month: (a, b) => b.monthProfit - a.monthProfit || a.lossRate - b.lossRate,
   rtp: (a, b) => b.rtp - a.rtp || b.hitProb - a.hitProb || a.sigma - b.sigma,
   hit: (a, b) => winProb(b) - winProb(a) || b.rtp - a.rtp || a.sigma - b.sigma,
   sigma: (a, b) => a.sigma - b.sigma || b.rtp - a.rtp,

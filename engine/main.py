@@ -12,6 +12,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Digit3 Engine 主运行入口")
     parser.add_argument("--lottery", choices=["pl3", "fc3d", "all"], default="all")
     parser.add_argument("--settle-recent", type=int, default=30)
+    parser.add_argument("--no-lock", action="store_true", help="只构建页面，不生成锁盘快照")
     args = parser.parse_args()
 
     root_dir = Path(__file__).resolve().parent.parent
@@ -46,7 +47,7 @@ def main() -> None:
                 "审计链已受损，请立即运行 python -m engine.selfcheck --fail-on-critical 排查。"
             )
 
-    out_path = build_site(root_dir)
+    out_path = build_site(root_dir, lock=not args.no_lock)
     print(f"静态报告数据已生成: {out_path}")
 
 

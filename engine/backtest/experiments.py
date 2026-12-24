@@ -148,7 +148,7 @@ def run_exp02_half_pack_chase(
 
     裁决拆成两个独立维度，避免"高风险"与"无统计优势"混成一个不可证伪的结论：
     - stat_verdict：命中率是否显著偏离理论 0.125（精确二项检验，p<0.01）
-    - risk_verdict：是否触发连黑熔断（>=circuit_breaker_miss 期）
+    - risk_verdict：单期金额是否超出娱乐预算上限（连黑只作风险事实展示，不参与裁决）
     """
     n = len(draws)
     patterns = ("大大大", "大大小", "大小大", "大小小", "小大大", "小大小", "小小大", "小小小")
@@ -227,10 +227,10 @@ def run_exp02_half_pack_chase(
         stat_verdict = "NO_SIGNIFICANT_EDGE"
 
     # 维度二：操作风险
-    risk_verdict = "HIGH_RISK" if max_miss_streak >= circuit_breaker_miss else "MODERATE_RISK"
+    risk_verdict = "HIGH_RISK" if HALF_PACK_COST_RMB > 20 else "MODERATE_RISK"
 
     # 把连黑放回纯随机下评估：每注独立、命中概率 0.125，追号序列中最长连黑 >= k 的精确概率。
-    # 这不改变 risk_verdict（连黑对真金白银的冲击是事实），只让读者知道它"是否出人意料"。
+    # 连黑不参与裁决，这里只让读者知道它"是否出人意料"。
     p_streak_breaker_null = longest_run_at_least_prob(
         total_bets, 1.0 - HALF_PACK_HIT_PROB, circuit_breaker_miss
     )
@@ -246,16 +246,15 @@ def run_exp02_half_pack_chase(
         )
     elif stat_verdict == "SIGNIFICANT_POSITIVE" and risk_verdict != "HIGH_RISK":
         verdict = "CANDIDATE_FOR_SPLIT_CHECK"
-        note = "命中率显著高于理论值且未触发连黑熔断，需继续做时间切分验证。"
+        note = "命中率显著高于理论值且单期金额在预算内，需继续做时间切分验证。"
     elif risk_verdict == "HIGH_RISK":
         verdict = "HIGH_RISK_REJECTED"
         note = (
-            f"操作风险维度否决：最大连黑 {max_miss_streak} 期（熔断阈值 {circuit_breaker_miss} 期）、"
-            f"最大回撤 {max_drawdown} 元，且单期 {HALF_PACK_COST_RMB} 元为 20 元预算锁的 "
-            f"{HALF_PACK_COST_RMB / 20:.1f} 倍。"
+            f"预算维度否决：单期 {HALF_PACK_COST_RMB} 元为 20 元预算上限的 "
+            f"{HALF_PACK_COST_RMB / 20:.1f} 倍（观测到最大连黑 {max_miss_streak} 期、最大回撤 {max_drawdown} 元）。"
             f"统计维度：{stat_verdict}（p={p_val}，理论 ROI {HALF_PACK_THEORETICAL_ROI*100:.0f}%）。"
             f"注意：纯随机下 {total_bets} 注内出现 ≥{circuit_breaker_miss} 连黑的概率为 "
-            f"{p_streak_breaker_null*100:.1f}%，该风险是任何追号方式的固有属性，不是策略失效的证据。"
+            f"{p_streak_breaker_null*100:.1f}%，这是任何追号方式的固有属性，不是策略失效的证据。"
         )
     else:
         verdict = "REJECTED_NO_EDGE"

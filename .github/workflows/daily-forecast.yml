@@ -160,10 +160,13 @@ jobs:
       - name: Alert on consecutive single-source draws
         if: always()
         run: |
+          TITLE="开奖数据连续单源"
           if REPORT="$(python -m scripts.check_sources)"; then
             echo "$REPORT"
+            for n in $(gh issue list --state open --limit 50 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number"); do
+              gh issue close "$n" --comment "已恢复双源核验。$REPORT"
+            done
           else
-            TITLE="开奖数据连续单源"
             if [ -z "$(gh issue list --state open --limit 50 --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)" ]; then
               gh issue create --title "$TITLE" --body "$(printf '%s\n\n运行记录：%s\n\n同步日志末尾：\n```\n%s\n```' "$REPORT" "$RUN_URL" "$SYNC_LOG")"
             fi

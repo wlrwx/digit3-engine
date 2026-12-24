@@ -8,8 +8,10 @@ export function renderHeader(b) {
   setText('subtitle',
     `${cfg.name}（${cfg.issuer}）· 已累积 ${b.sample_count} 期${sales} · 倍投上限 ${cfg.max_multiplier} 倍 · 多期上限 ${cfg.max_multi_issue} 期`);
 
-  setText('footer-lock',
-    `下一期锁盘（${b.locked_snapshot.target_issue}）SHA-256：${b.locked_snapshot.sha256.slice(0, 16)}... · 累计锁盘 ${b.locked_snapshots_count || 1} 期`);
+  const snap = b.locked_snapshot;
+  setText('footer-lock', snap.sha256
+    ? `下一期锁盘（${snap.target_issue}）SHA-256：${snap.sha256.slice(0, 16)}... · 累计锁盘 ${b.locked_snapshots_count || 1} 期`
+    : `第 ${snap.target_issue} 期尚未锁盘 · 累计锁盘 ${b.locked_snapshots_count || 0} 期`);
 }
 
 export function renderFooterBuild(data) {
