@@ -74,6 +74,9 @@ def predict_next_issue(
     if len(last_issue) == 7 and last_issue.isdigit():
         last_year = int(last_issue[:4])
         last_seq = int(last_issue[4:])
+        # 12 月 31 日开奖后，下一期在次年：当晚锁盘时北京时间仍是旧年份，只看今天会编出不存在的期号
+        if last.draw_date[:10] == f"{last_year}-12-31":
+            return f"{max(ref_today.year, last_year + 1)}001"
         # 若最新开奖为上一年年底（12月）且当前北京时间已进入新一年，则跨年归 001
         if (
             ref_today.year > last_year
