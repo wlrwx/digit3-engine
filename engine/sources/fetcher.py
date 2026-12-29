@@ -45,6 +45,10 @@ CSV_HEADER = [
 
 BEIJING_TZ = timezone(timedelta(hours=8))
 
+# 500.com 与 17500 都是第三方镜像：互核结果不冒充 official_verified；
+# 保留 fallback/_single 标记使"无官方锚点"可告警可审计，且官方恢复复核后可升级为 official_verified
+MIRROR_DUAL_TAG = "official_mirror_dual_fallback_single"
+
 
 def _is_future_date(raw_date: str) -> bool:
     """开奖日期晚于今天（北京时间）说明该期尚未开奖，绝不能入库。"""
@@ -159,8 +163,13 @@ def cross_verify_batch(
     primary_list: List[RawDrawCandidate],
     secondary_list: Optional[List[RawDrawCandidate]],
     require_secondary: bool = True,
+    verified_tag: str = "official_verified",
 ) -> Tuple[List[RawDrawCandidate], List[str]]:
-    """按期号批量配对主辅源并交叉核验；若辅源携带 3D 试机号且主源缺失，则自动补全。"""
+    """按期号批量配对主辅源并交叉核验；若辅源携带 3D 试机号且主源缺失，则自动补全。
+
+    verified_tag：双源一致时写入的 source_type。默认 official_verified（其中一方为官方接口）；
+    两个第三方镜像互核时由调用方传入含 fallback 标记的降级标签，保证可审计、不自称官方核验。
+    """
     sec_map: Dict[str, RawDrawCandidate] = {}
     if secondary_list:
         for s in secondary_list:
@@ -185,7 +194,7 @@ def cross_verify_batch(
         if p.lottery == "fc3d" and t1 is None and sec is not None and sec.trial_d1 is not None:
             t1, t2, t3 = sec.trial_d1, sec.trial_d2, sec.trial_d3
 
-        source_tag = "official_verified" if sec is not None else f"{p.source_name}_single"
+        source_tag = verified_tag if sec is not None else f"{p.source_name}_single"
         verified.append(
             RawDrawCandidate(
                 lottery=p.lottery,
@@ -281,7 +290,12 @@ def append_verified_draws(
                 new_t1 = c.trial_d1 if (r.trial_d1 is None and c.trial_d1 is not None) else r.trial_d1
                 new_t2 = c.trial_d2 if (r.trial_d2 is None and c.trial_d2 is not None) else r.trial_d2
                 new_t3 = c.trial_d3 if (r.trial_d3 is None and c.trial_d3 is not None) else r.trial_d3
-                new_src = "official_verified" if ("_single" in r.source_type and c.source_name == "official_verified") else r.source_type
+                # 单源行（含旧的纯 500 降级行）在后续补采中若被官方复核或与第二镜像互证，则升级标签
+                new_src = (
+                    c.source_name
+                    if ("_single" in r.source_type and c.source_name in ("official_verified", MIRROR_DUAL_TAG))
+                    else r.source_type
+                )
                 if (new_sales, new_t1, new_t2, new_t3, new_src) != (
                     r.sales_rmb, r.trial_d1, r.trial_d2, r.trial_d3, r.source_type
                 ):
@@ -485,3 +499,63 @@ def fetch_secondary_500(lottery: str, limit: int = 30) -> List[RawDrawCandidate]
         # 页面结构变更时正则解析会静默返回空列表；若不拦截，会被误判为"辅源无数据"而悄悄降级单源
         raise RuntimeError(f"500.com 辅源解析结果为空（页面结构可能已变更）: {url}")
     return results
+
+
+MIRROR_17500_URLS = {
+    "pl3": "http://data.17500.cn/pl3_asc.txt",
+    "fc3d": "http://data.17500.cn/3d_asc.txt",
+}
+
+
+def parse_17500_mirror(lottery: str, text: str) -> List[RawDrawCandidate]:
+    """解析 17500（乐彩网）全量历史文本行，作为交叉核验镜像源。
+
+    行格式（空格分隔，期号升序）：排列3 `期号 日期 d1 d2 d3 销量 ...`；
+    福彩3D `期号 日期 d1 d2 d3 试机号3位 奖池2项 销量 ...`。
+    各镜像站 3D 试机号口径互相矛盾（探测：东财/17500/天吉三家给出三组不同试机号），
+    故一律不采信镜像试机号；销量取号码之后第一个 ≥6 位纯数字 token。
+    """
+    results: List[RawDrawCandidate] = []
+    for line in text.splitlines():
+        tokens = line.split()
+        if len(tokens) < 6:
+            continue
+        issue, draw_date = tokens[0], tokens[1]
+        if not re.fullmatch(r"\d{7}", issue):
+            continue
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", draw_date):
+            continue
+        if not all(re.fullmatch(r"\d", t) for t in tokens[2:5]):
+            continue
+        if _is_future_date(draw_date):
+            continue
+        sales_rmb = 0
+        for tok in tokens[5:12]:
+            if tok.isdigit() and len(tok) >= 6:
+                sales_rmb = int(tok)
+                break
+        results.append(
+            RawDrawCandidate(
+                lottery=lottery,
+                issue=normalize_issue(issue, draw_date),
+                draw_date=draw_date,
+                d1=int(tokens[2]),
+                d2=int(tokens[3]),
+                d3=int(tokens[4]),
+                sales_rmb=sales_rmb,
+                source_name="mirror_17500",
+            )
+        )
+    return results
+
+
+def fetch_17500_mirror(lottery: str, limit: int = 40) -> List[RawDrawCandidate]:
+    """抓取 17500 全量历史文本（约 0.5MB，纯文本零依赖），返回最近 limit 期。"""
+    if lottery not in MIRROR_17500_URLS:
+        raise ValueError(f"不支持的彩种: {lottery}")
+    url = MIRROR_17500_URLS[lottery]
+    text = _http_get_text(url, headers={"Referer": "http://data.17500.cn/"})
+    results = parse_17500_mirror(lottery, text)
+    if not results:
+        raise RuntimeError(f"17500 镜像源解析结果为空（文件格式可能已变更）: {url}")
+    return results[-max(1, limit):]
