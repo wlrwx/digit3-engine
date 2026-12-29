@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import random
 import shutil
@@ -141,8 +142,10 @@ class TestDigit3Engine(unittest.TestCase):
             d1=1, d2=2, d3=3, trial_d1=None, trial_d2=None, trial_d3=None,
             sales_rmb=100, is_promo=False, limit_note="", source_type="official_verified",
         )
-        self.assertEqual(predict_next_issue([dec_draw], today_bj=date(2026, 12, 31)), "2026352")
+        self.assertEqual(predict_next_issue([dec_draw], today_bj=date(2026, 12, 31)), "2027001")
         self.assertEqual(predict_next_issue([dec_draw], today_bj=date(2027, 1, 1)), "2027001")
+        eve = dataclasses.replace(dec_draw, issue="2026350", draw_date="2026-12-30")
+        self.assertEqual(predict_next_issue([eve], today_bj=date(2026, 12, 30)), "2026351")
 
     def test_fetcher_500_parser_and_sorted_append_and_demo_replace(self) -> None:
         sample_html = """
