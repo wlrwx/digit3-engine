@@ -1,18 +1,18 @@
-"""最新连续单源期数超过阈值时以退出码 1 报警（不参与锁盘，仅供流水线发通知）。"""
+"""最新连续单源（只有一个来源）期数超过阈值时以退出码 1 报警（不参与锁盘，仅供流水线发通知）。"""
 
 import argparse
 import sys
 from pathlib import Path
 
-from engine.selfcheck import SINGLE_SOURCE_MARKERS
+from engine.selfcheck import is_single_source
 from engine.sources.draw_loader import load_draws
 
 
 def trailing_single_source(draws) -> int:
-    """从最新一期往回数，连续未经双源交叉核验的期数。"""
+    """从最新一期往回数，连续只有单一来源的期数（双镜像互核不计）。"""
     count = 0
     for draw in reversed(draws):
-        if not any(marker in draw.source_type for marker in SINGLE_SOURCE_MARKERS):
+        if not is_single_source(draw.source_type):
             break
         count += 1
     return count

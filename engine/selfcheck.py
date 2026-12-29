@@ -16,6 +16,7 @@ from engine.integrity.lock_chain import (
 )
 from engine.review.ledger import load_ledger
 from engine.sources.draw_loader import is_official_source, load_draws, load_lottery_configs
+from engine.sources.fetcher import MIRROR_DUAL_TAG
 from engine.strategy.budget_guard import load_strategy_config
 from engine.strategy.prizes import promo_uplift_for_draw
 
@@ -26,6 +27,11 @@ DEFAULT_MAX_STALE_DAYS = 3
 
 # 单源降级来源标识：允许存在，但必须显式告警
 SINGLE_SOURCE_MARKERS = ("_single", "fallback")
+
+
+def is_single_source(source_type: str) -> bool:
+    """只有一个来源。双镜像互核虽带降级标记（供官网恢复后升级），但不属于单源。"""
+    return source_type != MIRROR_DUAL_TAG and any(m in source_type for m in SINGLE_SOURCE_MARKERS)
 
 
 def _parse_draw_date(raw: str) -> Optional[date]:
@@ -144,12 +150,12 @@ def run_selfcheck(
         if demo_rows:
             print(f"[CRITICAL] [{lot}] 检测到 {demo_rows} 行非官方来源数据（演示快照），禁止参与结算与展示。")
             ok = False
-        degraded = {
-            k: c for k, c in src_counts.items()
-            if any(m in k for m in SINGLE_SOURCE_MARKERS)
-        }
+        degraded = {k: c for k, c in src_counts.items() if is_single_source(k)}
         if degraded:
             print(f"[WARN] [{lot}] 存在单源降级数据（未经双源交叉核验）: {degraded}")
+        mirrored = src_counts.get(MIRROR_DUAL_TAG, 0)
+        if mirrored:
+            print(f"[INFO] [{lot}] {mirrored} 期由两个第三方镜像互核一致，尚无官网确认。")
 
         # 数据新鲜度：自动跳过法定休市期；非休市期超时则告警，--fail-on-stale 时阻断
         fresh, _, msg = check_data_freshness(

@@ -25,10 +25,14 @@ export function renderSourceTag(b) {
   const isOfficial = Boolean(b.is_official_data) || String(b.data_source_type || '').startsWith('official');
   const counts = b.source_type_counts || {};
   const keys = Object.keys(counts);
-  const degraded = keys.filter((k) => /_single|fallback/.test(k));
+  // 双镜像互核带降级标记但并非单源，单独说明
+  const mirrored = counts.official_mirror_dual_fallback_single || 0;
+  const degraded = keys.filter((k) => /_single|fallback/.test(k) && k !== 'official_mirror_dual_fallback_single');
   const summary = keys.map((k) => `${k}×${counts[k]}`).join(' / ');
   const tag = $('source-tag');
-  tag.textContent = isOfficial ? `官方真值快照（${summary || b.data_source_type}）` : '演示基准快照 (demo_snapshot)';
+  tag.textContent = isOfficial ? `${mirrored ? '开奖快照' : '官方真值快照'}（${summary || b.data_source_type}）` : '演示基准快照 (demo_snapshot)';
   tag.className = 'tag ' + (!isOfficial || degraded.length ? 'WARN' : 'OK');
-  tag.title = degraded.length ? '存在未经双源交叉核验的单源降级数据，请留意' : '全部期号均通过双源交叉核验';
+  tag.title = degraded.length ? '存在未经双源交叉核验的单源降级数据，请留意'
+    : mirrored ? `全部期号均有两个来源核对一致；其中 ${mirrored} 期来自两个第三方镜像，尚无官网确认`
+      : '全部期号均通过双源交叉核验';
 }

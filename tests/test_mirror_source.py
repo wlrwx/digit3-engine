@@ -6,7 +6,9 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
+from engine.selfcheck import is_single_source
 from engine.sources.draw_loader import load_draws
 from engine.sources.fetcher import (
     CSV_HEADER,
@@ -16,6 +18,7 @@ from engine.sources.fetcher import (
     cross_verify_batch,
     parse_17500_mirror,
 )
+from scripts.check_sources import trailing_single_source
 from scripts.sync_draws import _pair_verify
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -148,9 +151,16 @@ class MirrorDualUpgradeTest(unittest.TestCase):
             self.assertEqual(last.digits, (7, 5, 5))
             self.assertEqual(last.source_type, MIRROR_DUAL_TAG)
 
-    def test_mirror_dual_tag_keeps_single_source_alert_markers(self) -> None:
-        # 双镜像互核行必须继续被 check_sources 计入尾段单源（无官方锚点的降级必须可见）
-        self.assertTrue(any(m in MIRROR_DUAL_TAG for m in ("_single", "fallback")))
+    def test_mirror_dual_is_not_single_but_stays_upgradable(self) -> None:
+        self.assertFalse(is_single_source(MIRROR_DUAL_TAG))
+        self.assertTrue(is_single_source("official_500_fallback_single"))
+        self.assertTrue(is_single_source("official_sporttery_single"))
+        # 保留 _single 字样：官网恢复后 append_verified_draws 据此升级为 official_verified
+        self.assertIn("_single", MIRROR_DUAL_TAG)
+        rows = [SimpleNamespace(source_type=t) for t in (MIRROR_DUAL_TAG,) * 5]
+        self.assertEqual(trailing_single_source(rows), 0)
+        rows.append(SimpleNamespace(source_type="official_500_fallback_single"))
+        self.assertEqual(trailing_single_source(rows), 1)
 
 
 if __name__ == "__main__":
