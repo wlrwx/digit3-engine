@@ -126,7 +126,7 @@ class TestTask3ActiveRiskAndStructuralPlays(unittest.TestCase):
     def test_next_draw_date_rolls_month_and_skips_holidays(self) -> None:
         self.assertEqual(next_draw_date("2026-12-31"), "2027-01-01")
         self.assertEqual(
-            next_draw_date("2027-02-04", STRAT["official_holiday_windows"]), "2027-02-15"
+            next_draw_date("2027-02-03", STRAT["official_holiday_windows"]), "2027-02-14"
         )
 
     def test_recommender_outputs_structural_plays_without_breaking_core_five(self) -> None:
